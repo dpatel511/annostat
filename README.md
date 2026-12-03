@@ -9,7 +9,7 @@ GFF3** files. Outputs include offline HTML reports, JSON/TSV results, CDS FASTA
 exports and editable SVG plots. Annostat analyzes existing annotations; it does
 not annotate genomes or establish biological correctness.
 
-This README describes **1.3.0**. Check `annostat --version`; package indexes
+This README describes **1.4.0**. Check `annostat --version`; package indexes
 may provide an earlier release. See the changelog for version-specific fixes.
 
 ## Installation
