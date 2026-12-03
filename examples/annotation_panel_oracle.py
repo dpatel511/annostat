@@ -150,23 +150,26 @@ OUTCOMES = ('unchanged', 'start_changed', 'stop_changed', 'duplicate_structure',
             'internal_change', 'partial_overlap', 'frame_disagreement', 'no_overlap')
 
 
+def link_outcome(a, b, i, j, status, links):
+    """Outcome of one expected graph entry, from the independent link kind and genomic paths."""
+    if status == 'unmatched':
+        return 'no_overlap'
+    kind = links[i, j][0]
+    if status == 'matched':
+        return {'exact': 'unchanged', 'start_shift': 'start_changed', 'stop_shift': 'stop_changed'}[kind]
+    if kind in {'exact', 'frame_disagreement'}:
+        return 'duplicate_structure' if kind == 'exact' else kind
+    if kind in {'start_shift', 'stop_shift'}:
+        return 'boundary_alternative'
+    pa, pb = a[i]['path'], b[j]['path']
+    return 'internal_change' if pa[0] == pb[0] and pa[-1] == pb[-1] else 'partial_overlap'
+
+
 def expected_outcomes(a, b, expected, links):
     """Each model's most similar relationship, from the independent graph and genomic paths."""
     best = [{}, {}]
     for (i, j), status in expected.items():
-        if status == 'unmatched':
-            outcome = 'no_overlap'
-        else:
-            kind = links[i, j][0]
-            if status == 'matched':
-                outcome = {'exact': 'unchanged', 'start_shift': 'start_changed', 'stop_shift': 'stop_changed'}[kind]
-            elif kind in {'exact', 'frame_disagreement'}:
-                outcome = 'duplicate_structure' if kind == 'exact' else kind
-            elif kind in {'start_shift', 'stop_shift'}:
-                outcome = 'boundary_alternative'
-            else:
-                pa, pb = a[i]['path'], b[j]['path']
-                outcome = 'internal_change' if pa[0] == pb[0] and pa[-1] == pb[-1] else 'partial_overlap'
+        outcome = link_outcome(a, b, i, j, status, links)
         for side, key in enumerate((i, j)):
             if key is not None and (key not in best[side] or OUTCOMES.index(outcome) < OUTCOMES.index(best[side][key])):
                 best[side][key] = outcome
@@ -190,6 +193,73 @@ def check_outcomes(gene, a, b, expected, links):
             for key, value in (('median_protein_length_aa', median(lengths) if lengths else None),
                                ('explicit_hypothetical_percent', 100*hypothetical/len(selected) if selected else None)):
                 check(profile[key] == value if value is None else math.isclose(profile[key], value), f'outcome profile differs: {group}/{key}')
+
+
+MODEL_TABLE_COLUMNS = ['source', 'id', 'seqid', 'strand', 'start', 'end', 'segments', 'outcome', 'partner_ids',
+                       'partner_relationships', 'protein_consequence', 'protein_length_aa', 'product', 'gene', 'product_status']
+
+
+def genomic_span(m):
+    """GFF3 start <= end (1-based inclusive) from the 0-based oriented path.
+
+    A circular model whose path steps between L-1 and 0 spans the origin: start is
+    the lowest position before the origin (genome order), end is L plus the
+    highest position after it.
+    """
+    path, length = m['path'], m['genome_length']
+    crossings = np.flatnonzero(np.abs(np.diff(path)) == length-1) if m['circular'] else []
+    if len(crossings):
+        k = crossings[0]+1
+        high, low = (path[:k], path[k:]) if path[k-1] == length-1 else (path[k:], path[:k])
+        return int(high.min())+1, length+int(low.max())+1
+    return int(path.min())+1, int(path.max())+1
+
+
+def check_models_table(folder, gene, a, b):
+    """Check tables/gene_models.tsv row by row against the independent graph and models.
+
+    start/end follow genomic_span (GFF3 low-high). Segments are not rederived here.
+    """
+    expected, links, _ = expected_graph(a, b)
+    best = expected_outcomes(a, b, expected, links)
+    partners = [defaultdict(list), defaultdict(list)]
+    for (i, j), status in expected.items():
+        if status == 'unmatched':
+            continue
+        outcome = link_outcome(a, b, i, j, status, links)
+        for side, key, other in ((0, i, j), (1, j, i)):
+            if outcome == best[side][key]:
+                partners[side][key].append((other, links[i, j][0]))
+    accepted = {(r['id_a'], r['id_b']): r['protein_consequence'] for r in gene['relationships'] if r['status'] == 'matched'}
+    labels = list(gene['cds_counts'])
+    wanted = []
+    for side, (label, models) in enumerate(zip(labels, (a, b))):
+        rows = []
+        for key, m in models.items():
+            found = sorted(partners[side][key])
+            outcome = best[side][key]
+            consequence = ''
+            if outcome in {'unchanged', 'start_changed', 'stop_changed'}:
+                check(len(found) == 1, 'accepted model has several best partners: ' + key)
+                consequence = accepted[(key, found[0][0]) if side == 0 else (found[0][0], key)]
+            rows.append({'source': label, 'id': key, 'seqid': m['seqid'], 'strand': m['strand'],
+                         **dict(zip(('start', 'end'), map(str, genomic_span(m)))), 'outcome': outcome,
+                         'partner_ids': ';'.join(p for p, _ in found), 'partner_relationships': ';'.join(k for _, k in found),
+                         'protein_consequence': consequence, 'protein_length_aa': str(len(m['protein'])),
+                         'product': attr(m['attrs'], 'product') or '', 'gene': attr(m['attrs'], 'gene') or '',
+                         'product_status': product_status(m)})
+        wanted += sorted(rows, key=lambda r: (r['seqid'], int(r['start']), r['id']))
+    with (folder/'tables/gene_models.tsv').open(encoding='utf-8', newline='') as handle:
+        reader = csv.DictReader(handle, delimiter='\t')
+        check(reader.fieldnames == MODEL_TABLE_COLUMNS, 'model TSV columns differ')
+        exported = list(reader)
+    check([(r['source'], r['id']) for r in exported] == [(r['source'], r['id']) for r in wanted], 'model TSV rows/order differ')
+    for saved, row in zip(exported, wanted):
+        for key, value in row.items():
+            check(saved[key] == value, f'model TSV {key} differs: {row["source"]}/{row["id"]}')
+    for label, counts in gene['model_outcomes']['counts'].items():
+        tally = Counter(r['outcome'] for r in exported if r['source'] == label)
+        check(counts == {key: tally[key] for key in counts}, 'model TSV/JSON outcome counts differ: ' + label)
 
 
 def relation(a, b):

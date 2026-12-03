@@ -6,6 +6,22 @@ and command-line executable retain the lowercase technical name `annostat`.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `compare --gene-level` writes `tables/gene_models.tsv`: one row per CDS model
+  and source with its structural outcome (the same assignment as
+  `model_outcomes`, so per-outcome counts match), the IDs and relationships of
+  all counterparts giving that outcome, the protein consequence of accepted
+  pairs, protein length, product, gene and product status. `start`/`end` follow
+  GFF3 (1-based inclusive, `start` <= `end` on both strands); a model crossing
+  the origin of a circular sequence of length L ends at L plus its last base
+  after the origin (e.g. 298..315 on a 300 bp sequence). `segments` keeps
+  biological order. The text summary and HTML
+  downloads link the table; an aggregate rerun removes it. Gene schema 1.8.
+  The independent panel oracle checks the table in both comparison directions.
+
 ## [1.4.0] - 2026-12-03
 
 ### Added

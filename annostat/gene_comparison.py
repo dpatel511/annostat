@@ -114,26 +114,34 @@ def row_outcome(row: dict) -> str:
     return "internal_change" if row["start_delta_bp"] == 0 and row["stop_delta_bp"] == 0 else "partial_overlap"
 
 
+def _best_outcomes(rows: list[dict], side: str) -> dict[tuple, tuple[str, list[dict]]]:
+    """Map each (seqid, strand, id) model of one side to its best outcome and all rows with that outcome."""
+    rank = {key: index for index, key in enumerate(MODEL_OUTCOME_LABELS)}
+    best: dict[tuple, tuple[str, list[dict]]] = {}
+    for row in rows:
+        identifier = row[f"id_{side}"]
+        if identifier is None:
+            continue
+        key = (row["seqid"], row["strand"], identifier)
+        outcome = row_outcome(row)
+        if key not in best or rank[outcome] < rank[best[key][0]]:
+            best[key] = (outcome, [row])
+        elif outcome == best[key][0]:
+            best[key][1].append(row)
+    return best
+
+
 def model_outcomes(rows: list[dict], labels: tuple[str, str]) -> dict:
     """Assign every CDS model of each source to exactly one structural outcome."""
-    rank = {key: index for index, key in enumerate(MODEL_OUTCOME_LABELS)}
     counts, profiles = {}, {}
     for label, side in zip(labels, ("a", "b")):
-        best: dict[tuple, tuple[str, dict]] = {}
-        for row in rows:
-            identifier = row[f"id_{side}"]
-            if identifier is None:
-                continue
-            key = (row["seqid"], row["strand"], identifier)
-            outcome = row_outcome(row)
-            if key not in best or rank[outcome] < rank[best[key][0]]:
-                best[key] = (outcome, row)
+        best = _best_outcomes(rows, side)
         tally = Counter(outcome for outcome, _ in best.values())
         counts[label] = {key: tally[key] for key in MODEL_OUTCOME_LABELS}
 
         def profile(selected):
-            lengths = sorted(row[f"protein_length_{side}"] for _, row in selected if row[f"protein_length_{side}"] is not None)
-            hypothetical = sum(row[f"product_status_{side}"] == "explicit_hypothetical" for _, row in selected)
+            lengths = sorted(row[f"protein_length_{side}"] for _, (row, *_) in selected if row[f"protein_length_{side}"] is not None)
+            hypothetical = sum(row[f"product_status_{side}"] == "explicit_hypothetical" for _, (row, *_) in selected)
             middle = len(lengths) // 2
             return {
                 "models": len(selected),
@@ -158,6 +166,53 @@ def model_outcomes(rows: list[dict], labels: tuple[str, str]) -> dict:
                    "gain, loss or which model is correct. Profiles compare models without an overlapping call with "
                    "accepted-pair models of the same source.",
     }
+
+
+GENE_MODEL_COLUMNS = (
+    "source", "id", "seqid", "strand", "start", "end", "segments", "outcome", "partner_ids",
+    "partner_relationships", "protein_consequence", "protein_length_aa", "product", "gene", "product_status",
+)
+
+
+def _genomic_span(blocks: list[tuple[int, int]], strand: str, circular_length: int | None) -> tuple[int, int]:
+    """Return GFF3-style 1-based inclusive start <= end; an origin-spanning span ends past the sequence length."""
+    forward = blocks if strand == "+" else blocks[::-1]
+    if circular_length is not None:
+        for index in range(1, len(forward)):
+            if forward[index - 1][1] == circular_length and forward[index][0] == 1:
+                return (min(start for start, _ in forward[:index]),
+                        circular_length + max(end for _, end in forward[index:]))
+    return min(start for start, _ in blocks), max(end for _, end in blocks)
+
+
+def gene_model_rows(rows: list[dict], labels: tuple[str, str], circular_lengths: Mapping[str, int]) -> list[dict]:
+    """List every CDS model once per source with its outcome and best-outcome partners.
+
+    start/end follow GFF3 (1-based inclusive, start <= end on both strands):
+    the lowest and highest covered positions, or for a model crossing the
+    origin of a circular sequence of length L, the first position before the
+    origin and L plus the last position after it. Segments keep biological order.
+    """
+    table = []
+    for label, side in zip(labels, ("a", "b")):
+        other = "b" if side == "a" else "a"
+        models = []
+        for (seqid, strand, identifier), (outcome, selected) in _best_outcomes(rows, side).items():
+            row = selected[0]
+            blocks = [tuple(map(int, part.split("-"))) for part in row[f"segments_{side}"].split(";")]
+            start, end = _genomic_span(blocks, strand, circular_lengths.get(seqid))
+            partners = sorted((item[f"id_{other}"], item["relationship"]) for item in selected if item[f"id_{other}"] is not None)
+            models.append({
+                "source": label, "id": identifier, "seqid": seqid, "strand": strand, "start": start, "end": end,
+                "segments": row[f"segments_{side}"], "outcome": outcome,
+                "partner_ids": ";".join(partner for partner, _ in partners) or None,
+                "partner_relationships": ";".join(relationship for _, relationship in partners) or None,
+                "protein_consequence": row["protein_consequence"] if outcome in PAIRED_OUTCOMES else None,
+                "protein_length_aa": row[f"protein_length_{side}"], "product": row[f"product_{side}"],
+                "gene": row[f"gene_{side}"], "product_status": row[f"product_status_{side}"],
+            })
+        table += sorted(models, key=lambda model: (model["seqid"], model["start"], model["id"]))
+    return table
 
 
 def genome_fingerprint(genome: Mapping[str, str]) -> str:
@@ -470,7 +525,7 @@ def compare_cds(left: Iterable[CdsModel], right: Iterable[CdsModel], labels: tup
             rows.append(_row(None, b[j], labels, "unmatched"))
     rows.sort(key=lambda row: (row["seqid"], row["strand"], row["id_a"] or "", row["id_b"] or "", row["status"]))
     return {
-        "schema_version": "1.7", "coordinate_system": "1-based inclusive",
+        "schema_version": "1.8", "coordinate_system": "1-based inclusive",
         "scope": "CDS models only; RNA and gene-only pseudogene records are not matched. Unmatched CDS calls do not establish biological absence.",
         "cds_counts": {labels[0]: len(a), labels[1]: len(b)},
         "exact_model_count": exact_count,

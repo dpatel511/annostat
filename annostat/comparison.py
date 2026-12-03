@@ -16,8 +16,8 @@ from urllib.parse import parse_qs, urlparse
 from annostat import __version__
 from annostat.analysis import COG_CATEGORY_NAMES, analyze_features
 from annostat.gene_comparison import (
-    GENE_COMPARISON_COLUMNS, CdsModel, cds_model, compare_cds,
-    genome_fingerprint, inherit_cds_attributes,
+    GENE_COMPARISON_COLUMNS, GENE_MODEL_COLUMNS, CdsModel, cds_model, compare_cds,
+    gene_model_rows, genome_fingerprint, inherit_cds_attributes,
 )
 from annostat.models import Feature
 from annostat.locus_context import CONTEXT_COLUMNS, collect_source_context
@@ -601,8 +601,12 @@ def run_comparison(
     gene_table = tables_dir / "gene_comparisons.tsv"
     context_table = tables_dir / "gene_context.tsv"
     product_table = tables_dir / "gene_product_status.tsv"
+    model_table = tables_dir / "gene_models.tsv"
     if gene_level:
         _write_rows(gene_table, summary["gene_level_comparison"]["relationships"], GENE_COMPARISON_COLUMNS)
+        circular_lengths = {model.feature.seqid: model.sequence_length for model in models[0] + models[1] if model.circular}
+        _write_rows(model_table, gene_model_rows(gene["relationships"], (labels[0], labels[1]), circular_lengths),
+                    GENE_MODEL_COLUMNS)
         _write_rows(context_table, gene["source_context"]["observations"], CONTEXT_COLUMNS)
         descriptions = gene["description_summary"]
         _write_rows(product_table, [
@@ -614,6 +618,7 @@ def run_comparison(
         gene_table.unlink(missing_ok=True)
         context_table.unlink(missing_ok=True)
         product_table.unlink(missing_ok=True)
+        model_table.unlink(missing_ok=True)
     overview_plot = plots_dir / "dataset_overview.svg"
     cog_plot = plots_dir / "cog_comparison.svg"
     write_comparison_overview(overview_plot, profiles)
