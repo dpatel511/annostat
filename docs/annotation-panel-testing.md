@@ -177,7 +177,7 @@ result records its Bakta and database versions in its JSON and GFF3 header. Bakt
 1.12.2 GFF3 declares no `transl_table` (its GenBank file does), so the manifest
 records table 4 for that annotation and the checker passes it as `--genetic-code`.
 Without it, Annostat translates the *M. genitalium* Bakta models with table 11:
-372 of 522 proteins contain internal stops, reported as QC warnings (after 1.3.0
+372 of 522 proteins contain internal stops, reported as QC warnings (from 1.4.0
 also as one `possible_genetic_code_mismatch` warning naming TGA and tables 3, 4
 and 25), and the checker rejects the exports. Bakta Web deletes jobs after 30 days and the outputs
 are not deposited, so the manifest pins them by hash; a new run may not reproduce
@@ -210,7 +210,7 @@ table 25 and fungal annotations are not covered. No public pair contains an
 identical duplicate structure or a same-ends internal change, so those outcomes
 rest on unit tests. A constructed circular case showed that 1.3.0 classed a
 same-ends internal change on a circular sequence as a partial overlap; this is
-fixed after 1.3.0.
+fixed in 1.4.0.
 
 ## Spliced fungal (table 1) checks
 
