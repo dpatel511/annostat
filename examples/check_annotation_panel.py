@@ -23,7 +23,7 @@ from xml.etree import ElementTree as ET
 
 from Bio.Data import CodonTable
 
-from annotation_panel_oracle import check, check_analysis, check_pair, check_figures, check_descriptions, fasta, load_models
+from annotation_panel_oracle import check, check_analysis, check_pair, check_figures, check_descriptions, check_models_table, fasta, load_models
 
 
 def digest(path):
@@ -257,6 +257,8 @@ def main():
                 check_pair(reverse, models[right], models[left])
                 check_descriptions(base/'forward', forward, models[left], models[right])
                 check_descriptions(base/'reverse', reverse, models[right], models[left])
+                check_models_table(base/'forward', forward, models[left], models[right])
+                check_models_table(base/'reverse', reverse, models[right], models[left])
                 groups = check_exports(base/'forward', forward)
                 check_exports(base/'reverse', reverse)
                 backward = {(r['id_b'], r['id_a']): r for r in reverse['relationships']}

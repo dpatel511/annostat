@@ -428,7 +428,7 @@ def render_gene_report(summary: dict) -> str:
 <dt>Structural agreement</dt><dd>{exact}: 2 × {gene["exact_model_count"]:,} shared models / {sum(totals):,} CDS models across both sources.</dd>
 <dt>Limitations</dt><dd>A descriptive comparison of two annotations. It does not identify the correct model, gene gain or loss, mutations or functional effects.</dd></dl>
 <details class="gene-fineprint"><summary>Full method notes</summary><p>{escape(gene["model_outcomes"]["methods"])}</p><p>{escape(gene["consequence_methods"])}</p><p>{escape(description["methods"])}</p><p>{escape(gene["scope"])}</p>{f"<p>{escape(context['methods'])}</p>" if context is not None else ""}</details>
-<p class="downloads"><a href="comparison.txt">Summary (TXT)</a><a href="tables/gene_comparisons.tsv">All relationships (TSV)</a><a href="tables/gene_product_status.tsv">Product labels (TSV)</a><a href="plots/gene_consequences.svg">Consequence figure (SVG)</a></p>
+<p class="downloads"><a href="comparison.txt">Summary (TXT)</a><a href="tables/gene_comparisons.tsv">All relationships (TSV)</a><a href="tables/gene_models.tsv">CDS models and outcomes (TSV)</a><a href="tables/gene_product_status.tsv">Product labels (TSV)</a><a href="plots/gene_consequences.svg">Consequence figure (SVG)</a></p>
 <details class="gene-fineprint"><summary>Bundled table-library license</summary><p>DataTables 3.1.4, locally bundled; no network access.</p><pre class="gene-license">{license_text}</pre></details>
 </section></section><script id="gene-data" type="application/json">{payload}</script><script id="gene-loci" type="application/json">{locus_payload}</script><script>{scripts}</script>'''
 
@@ -450,6 +450,7 @@ def gene_text_report(summary: dict) -> str:
         lines.append("CDS model outcomes (each model counted once; A / B):")
         lines += [f"{title}: " + " / ".join(f"{counts[key]:,}" for counts in outcomes["counts"].values())
                   for key, title in outcomes["labels"].items()]
+        lines.append("Per-model outcomes and partner IDs: tables/gene_models.tsv")
     lines += [f"{label}: {gene['consequence_counts'].get(key, 0):,} / {matched:,} accepted pairs" for key, label in CONSEQUENCE_LABELS.items()]
     lines += [f"Exact structural agreement: {exact}; {gene['exact_model_count']:,} shared models (multiplicity included).",
               "Unmatched CDS calls: " + "; ".join(f"{label}: {count:,}" for label, count in gene["unmatched_cds_counts"].items()),
@@ -517,5 +518,5 @@ def gene_text_report(summary: dict) -> str:
                     lines.append(f"  {end.upper()} terminus B-A {row[f'{end}_terminal_delta_aa']:+d} aa; extra sequence in {'A' if row[f'{end}_terminal_residues_a'] else 'B'}: {residues[:60]}{'... (full sequence in TSV/JSON)' if len(residues) > 60 else ''}.")
     lines += ["", "Interpretation: differences do not establish functional effects or annotation correctness. Unmatched calls do not establish biological absence. Experimental support is not assessed by this report.",
               gene["consequence_methods"],
-              "Full evidence: comparison.json; tables/gene_comparisons.tsv; tables/gene_product_status.tsv; tables/gene_context.tsv; interactive comparison.html; plots/gene_consequences.svg.", ""]
+              "Full evidence: comparison.json; tables/gene_comparisons.tsv; tables/gene_models.tsv; tables/gene_product_status.tsv; tables/gene_context.tsv; interactive comparison.html; plots/gene_consequences.svg.", ""]
     return "\n".join(lines)

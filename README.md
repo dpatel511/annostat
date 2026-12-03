@@ -200,7 +200,7 @@ to the installed command.
 | `analyze` | `report.html`, `summary.json`, `tables/`, `sequences/`, `plots/` |
 | `validate` | `validation.json` and `validation.tsv` when findings exist |
 | `compare` | `comparison.html`, `comparison.json`, dataset/pairwise TSV tables and SVG plots |
-| `compare --gene-level` | Also `comparison.txt`, `tables/gene_comparisons.tsv`, `tables/gene_product_status.tsv`, `tables/gene_context.tsv`, `plots/gene_consequences.svg` |
+| `compare --gene-level` | Also `comparison.txt`, `tables/gene_comparisons.tsv`, `tables/gene_models.tsv`, `tables/gene_product_status.tsv`, `tables/gene_context.tsv`, `plots/gene_consequences.svg` |
 | `summarize` | `cohort.html`, `cohort.tsv`, `cohort.json` |
 
 Standalone validation writes nothing for clean inputs. Full analysis retains

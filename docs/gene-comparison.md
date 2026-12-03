@@ -106,7 +106,18 @@ models and are exported as `gene_level_comparison.model_outcomes` (gene schema
 because one model can occupy several rows. Models without an overlapping call
 are profiled (median protein length, explicit-hypothetical share) against
 paired models of the same source. These outcomes describe structure only and
-do not establish gene gain or loss. Then filter and inspect
+do not establish gene gain or loss. `tables/gene_models.tsv` (gene schema 1.8)
+lists every CDS model once per source (A rows, then B, each sorted by sequence ID,
+start and ID) with its outcome, the IDs and relationships of all counterparts
+whose rows give that outcome (sorted by ID, `;`-separated, blank without an
+overlapping call), the protein consequence for accepted pairs only, and its own
+protein length, product, gene and product status. `start` and `end` follow GFF3:
+1-based inclusive with `start` <= `end` on both strands, the lowest and highest
+covered positions. A model crossing the origin of a circular sequence of length
+L uses the GFF3 circular convention: `start` is its first position before the
+origin and `end` is L plus its last position after the origin (298..315 for
+`298-300;1-15` on a 300 bp sequence, on either strand). `segments` keeps
+biological order. Then filter and inspect
 individual relationships. Aggregate profiles are secondary. Use
 `comparison.txt` for a short summary and `tables/gene_comparisons.tsv` for all
 side-by-side evidence:
