@@ -5,7 +5,8 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/dpatel511/annostat/blob/main/LICENSE)
 
 Validate, analyze and compare bacterial annotations from matching **FASTA and
-GFF3** files. Outputs include offline HTML reports, JSON/TSV results, CDS FASTA
+GFF3** files or from **GenBank** files (Prokka `.gbk`, Bakta `.gbff`, NCBI
+`_genomic.gbff`). Outputs include offline HTML reports, JSON/TSV results, CDS FASTA
 exports and editable SVG plots. Annostat analyzes existing annotations; it does
 not annotate genomes or establish biological correctness.
 
@@ -54,6 +55,12 @@ Open `results/report.html`. Use `summary.json` for machine-readable metrics,
 FASTA files, and `plots/` for SVG figures. `--table-format tsv` selects a TSV
 feature overview; the default is CSV. `--profile` adds peak Python-memory
 measurement and stage timings.
+
+A GenBank file holds both sequences and annotations; use it instead of `-f`/`-g`
+(`annostat validate --genbank annotation.gbff`, `annostat analyze --genbank
+annotation.gbff -o results`). In `compare`, `--genbank-genome LABEL FILE` can be
+mixed with `--genome LABEL FASTA GFF3`; datasets keep their command-line order
+(the first is A). See [GenBank input](#genbank-input) for how records are read.
 
 ## Choose the comparison mode
 
@@ -138,6 +145,47 @@ Run `annostat COMMAND --help` for options. `inspect` is an alias for `analyze`;
 the older option-only invocation is deprecated. `python -m annostat` is equivalent
 to the installed command.
 
+## GenBank input
+
+GenBank records are read one at a time (Biopython) into the same sequences and
+GFF3-style features that FASTA + GFF3 give, so validation, analysis and comparison
+are shared:
+
+- The sequence ID is `ACCESSION.VERSION`, else the LOCUS name. A record without
+  sequence (CONTIG or WGS master record) is a `GENBANK_PARSE` validation error.
+  Each `source` becomes a `region`, with `Is_circular=true` for circular LOCUS
+  topology.
+- Each location part is one row (1-based inclusive) sharing one ID: the
+  `locus_tag`, else `protein_id`, else `cds:<seqid>:<start>-<end><strand>`. A
+  circular `join()` across the origin becomes one row ending past the sequence
+  length, as in NCBI GFF3. `codon_start` gives the phase. Fuzzy `<`/`>` ends give
+  `partial=true` with `start_range=.,N`/`end_range=N,.` on the genomic side.
+- Qualifiers become attributes (`db_xref` → `Dbxref`, `note` → `Note`; flags such
+  as `/pseudo` → `true`; `/ribosomal_slippage` → `exception=ribosomal slippage`).
+  Each CDS keeps its own `/transl_table`, so Bakta *Mycoplasma* GenBank needs no
+  `--genetic-code`. A gene with `/pseudo` or `/pseudogene` is a `pseudogene`, and
+  features sharing a gene's `locus_tag` take it as `Parent` (mRNA-CDS links are
+  not inferred). Non-CDS feature keys are kept as types (for example `misc_RNA`,
+  `regulatory`), so feature and RNA counts can differ from a GFF3 export of the
+  same annotation.
+- A wrapped qualifier line does not record whether it broke at a space; Biopython
+  joins with one, so a few long product names can gain a space (for example
+  `...-1- phosphate`).
+- Organism and assembly header lines are not read, so comparisons report the
+  taxonomic scope as not determined, and GenBank features carry no GFF3
+  source column, so the "annotation source fields differ" note is not shown.
+- GenBank fuzzy ends are reported as partial even where a GFF3 export of the same
+  annotation omits the marker (Bakta GFF3 does), which changes partial QC and
+  initiator recoding for those CDSs.
+
+On the public audit assemblies (RefSeq, Bakta 1.1/1.12.2, Prokka, Pyrodigal),
+GenBank and FASTA + GFF3 gave the same CDS models and nucleotide sequences.
+Proteins, CDS QC and consequences differed only on CDSs with fuzzy GenBank ends
+that the GFF3 does not mark, and labels only in line-wrap whitespace or where the
+source GenBank and GFF3 texts themselves disagree (HOMD Prokka files).
+`examples/check_genbank_equivalence.py` reruns that check and lists each expected
+difference.
+
 ## Scientific scope
 
 - FASTA IDs are the first whitespace-delimited header tokens and must match GFF3
@@ -158,7 +206,7 @@ to the installed command.
   are not counted as RNA features. The 5S/16S/23S rRNA check runs only for
   bacterial tables (4, 11, 25); tRNA coverage also reads yeast-style names such as
   `tD(GUC)`.
-- NCBI tables **1, 3, 4, 11 and 25** are supported, per CDS. A CDS's own GFF3
+- NCBI tables **1, 3, 4, 11 and 25** are supported, per CDS. A CDS's own GFF3 or GenBank
   `transl_table` (or its sequence `region`'s) applies to that CDS; every other CDS
   uses `analyze --genetic-code TABLE` / `compare --genetic-code LABEL TABLE`, else a
   table declared by every CDS, else the bacterial default 11. RefSeq fungal GFF3

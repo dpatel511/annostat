@@ -40,10 +40,10 @@ from annostat.sequences import (
     recognized_start_codons,
     resolve_genetic_code,
 )
-from annostat.validation import load_and_validate_annotation, write_validation
+from annostat.validation import load_and_validate_annotation, load_and_validate_genbank, write_validation
 
 
-ANALYSIS_SCHEMA_VERSION = "1.4"
+ANALYSIS_SCHEMA_VERSION = "1.5"
 
 
 def _scientific_fingerprint(summary: dict[str, object]) -> str:
@@ -55,6 +55,7 @@ def _scientific_fingerprint(summary: dict[str, object]) -> str:
         if key not in {
             "annostat_version",
             "input_files",
+            "input_format",
             "output_files",
             "performance",
             "schema_version",
@@ -64,7 +65,8 @@ def _scientific_fingerprint(summary: dict[str, object]) -> str:
     validation = payload.get("validation")
     if isinstance(validation, dict):
         payload["validation"] = {
-            key: value for key, value in validation.items() if key != "input_files"
+            key: value for key, value in validation.items()
+            if key not in {"input_files", "input_format"}
         }
     return hashlib.sha256(
         json.dumps(
@@ -77,29 +79,35 @@ def _scientific_fingerprint(summary: dict[str, object]) -> str:
 
 
 def _run_analysis(
-    fasta_path: Path,
-    gff_path: Path,
+    fasta_path: Path | None,
+    gff_path: Path | None,
     output_dir: Path,
     table_format: str,
     progress: Callable[[str], None] | None = None,
     profile: bool = False,
     cds_filter: CdsFilter | None = None,
     genetic_code: int | None = None,
+    genbank_path: Path | None = None,
 ) -> dict[str, object]:
     """Run the complete annotation-analysis workflow and return its summary.
 
-    The workflow parses both inputs, streams CDS extraction into FASTA output,
-    calculates annotation statistics, writes tables and plots, and finally builds
-    the offline HTML report. Optional callbacks receive the five stage messages.
+    The workflow parses the FASTA/GFF3 pair (or one GenBank file), streams CDS
+    extraction into FASTA output, calculates annotation statistics, writes
+    tables and plots, and finally builds the offline HTML report. Optional
+    callbacks receive the five stage messages.
     """
 
     notify = progress or (lambda message: None)
     active_filter = cds_filter or CdsFilter()
     stage_timings: dict[str, float] = {}
 
-    notify("Reading GFF3 annotations and FASTA sequences")
     stage_started = perf_counter()
-    validated = load_and_validate_annotation(fasta_path, gff_path)
+    if genbank_path is not None:
+        notify("Reading GenBank sequences and annotations")
+        validated = load_and_validate_genbank(genbank_path)
+    else:
+        notify("Reading GFF3 annotations and FASTA sequences")
+        validated = load_and_validate_annotation(fasta_path, gff_path)
     validation = validated.validation
     if not validation["valid"]:
         errors = [
@@ -114,7 +122,8 @@ def _run_analysis(
     features = inherit_cds_attributes(validated.features)
     genome = validated.genome
     selected_genetic_code = resolve_genetic_code(features, genetic_code)
-    genetic_code_source = resolve_genetic_code_source(features, genetic_code)
+    input_format = validation["input_format"]
+    genetic_code_source = resolve_genetic_code_source(features, genetic_code, input_format)
     circular_seqids = frozenset(
         feature.seqid
         for feature in features
@@ -214,7 +223,8 @@ def _run_analysis(
     summary["genetic_code_counts"] = {str(code): count for code, count in sorted(table_counts.items())}
     summary["recognized_start_count"] = sum(recognized_starts.values())
     summary["genetic_code_check"] = code_check
-    summary["input_files"] = {"fasta": str(fasta_path), "gff3": str(gff_path)}
+    summary["input_format"] = input_format
+    summary["input_files"] = dict(validation["input_files"])
     summary["sequence_ids"] = sorted(genome)
     summary["circular_sequence_ids"] = sorted(circular_seqids)
     summary["genome_length"] = sum(map(len, genome.values()))
@@ -365,16 +375,21 @@ def _run_analysis(
 
 
 def run_analysis(
-    fasta_path: Path,
-    gff_path: Path,
+    fasta_path: Path | None,
+    gff_path: Path | None,
     output_dir: Path,
     table_format: str,
     progress: Callable[[str], None] | None = None,
     profile: bool = False,
     cds_filter: CdsFilter | None = None,
     genetic_code: int | None = None,
+    genbank_path: Path | None = None,
 ) -> dict[str, object]:
-    """Run the complete annotation-analysis workflow and return its summary."""
+    """Run the complete annotation-analysis workflow and return its summary.
+
+    Pass ``genbank_path`` (with ``None`` FASTA and GFF3 paths) to read one
+    GenBank file instead of a FASTA/GFF3 pair.
+    """
 
     if profile:
         tracemalloc.start()
@@ -388,6 +403,7 @@ def run_analysis(
             profile,
             cds_filter,
             genetic_code,
+            genbank_path,
         )
     finally:
         if profile:

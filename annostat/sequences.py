@@ -208,13 +208,18 @@ def resolve_genetic_code(
     return 11
 
 
-def genetic_code_source(features: Iterable[Feature], requested: int | None = None) -> str:
-    """Describe where the default table for undeclared CDSs came from."""
+def genetic_code_source(features: Iterable[Feature], requested: int | None = None,
+                        input_format: str = "gff3") -> str:
+    """Describe where the default table for undeclared CDSs came from.
+
+    A uniform annotation declaration is reported as its input format
+    (``gff3`` or ``genbank``).
+    """
 
     if requested is not None:
         return "command_line"
     declared, undeclared = _table_declarations(features)
-    return "gff3" if len(declared) == 1 and not undeclared else "default"
+    return input_format if len(declared) == 1 and not undeclared else "default"
 
 
 def recognized_start_codons(genetic_code: int) -> frozenset[str]:

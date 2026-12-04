@@ -17,6 +17,11 @@ assembly coordinates; supplying a FASTA does not prove a GFF3 file's original
 assembly. Rotated circular genomes and changed assemblies require coordinate
 reconciliation before comparison.
 
+Either annotation can instead be a GenBank file (`--genbank-genome A
+annotation-a.gbff`); its record IDs (`ACCESSION.VERSION`, else LOCUS name) and
+sequences must then match the other input in the same way. Inputs keep their
+command-line order across `--genome` and `--genbank-genome`.
+
 The normal outputs remain available. `tables/gene_comparisons.tsv`,
 `comparison.json`, and a new section in `comparison.html` additionally report
 exact CDS models, unique start/stop alternatives, frame disagreements, other

@@ -21,6 +21,30 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   biological order. The text summary and HTML
   downloads link the table; an aggregate rerun removes it. Gene schema 1.8.
   The independent panel oracle checks the table in both comparison directions.
+- Read GenBank input (Prokka `.gbk`, Bakta `.gbff`, NCBI `_genomic.gbff`):
+  `validate`/`analyze --genbank FILE` (mutually exclusive with `-f`/`-g`) and
+  `compare --genbank-genome LABEL FILE`, repeatable and mixable with `--genome`
+  in command-line order; `--genetic-code LABEL TABLE` applies to either. Records
+  become the same internal sequences and GFF3-style features as FASTA + GFF3:
+  `ACCESSION.VERSION` (else LOCUS name) as sequence ID; a `region` per `source`,
+  circular for circular topology; one row per location part with the
+  `locus_tag` (else `protein_id`, else coordinates) as ID; origin-spanning joins
+  as one row ending past the sequence length; `codon_start` as phase; fuzzy ends
+  as `partial`/`start_range`/`end_range`; per-CDS `/transl_table`,
+  `/transl_except`, `/pseudo`, `/ribosomal_slippage` (as `exception`) and
+  `/db_xref` (as `Dbxref`). A record without sequence is an error under the new
+  validation rule `GENBANK_PARSE` (ruleset 2026.12.1); skipped between-base
+  features and Biopython parser warnings are `GENBANK_PARSE` warnings. Validation, analysis and comparison
+  outputs record `input_format` (`gff3` or `genbank`); GenBank inputs record the
+  GenBank path and SHA-256, validation `record_counts` use `genbank_records` and
+  `feature_rows`, and a table declared by every CDS is reported with
+  `genetic_code_source` `genbank`. Validation schema 1.1, analysis schema 1.5,
+  comparison schema 1.3. `examples/check_genbank_equivalence.py` compares both
+  input forms on the public audit manifests by CDS coordinates. Known limits:
+  wrapped GenBank qualifiers can gain a space in long product names; non-CDS
+  feature keys keep their GenBank names, so feature and RNA counts can differ
+  from a GFF3 export; organism/assembly header lines are not read, so the
+  comparison taxonomic scope is not determined for GenBank inputs.
 
 ## [1.4.0] - 2026-12-03
 
