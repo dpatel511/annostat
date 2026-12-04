@@ -45,6 +45,15 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   feature keys keep their GenBank names, so feature and RNA counts can differ
   from a GFF3 export; organism/assembly header lines are not read, so the
   comparison taxonomic scope is not determined for GenBank inputs.
+- Worked examples in `docs/examples/`, linked from the README, answering "why did
+  my gene count change?" on public annotations with input hashes, exact commands
+  and expected output: RefSeq, Prokka 1.14.6 and Bakta 1.12.2 on *B. subtilis*
+  (count difference split into per-model outcomes, with a DNA-verified sequence-ID
+  reconciliation for Prokka), Bakta 1.1 against 1.12.2 on five genomes (identical
+  models and proteins; product-text, case and punctuation changes), *M. genitalium*
+  Bakta output with and without table 4 and from GenBank, and a 135-contig draft
+  assembly (partial CDSs at contig edges and NCBI's translated incomplete final
+  codon).
 
 ## [1.4.0] - 2026-12-03
 
