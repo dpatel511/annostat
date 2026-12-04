@@ -16,12 +16,13 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from annostat import __version__
+from annostat.genbank import parse_genbank
 from annostat.models import Feature
 from annostat.parsers import parse_fasta, parse_gff
 
 
-VALIDATION_SCHEMA_VERSION = "1.0"
-RULESET_VERSION = "2026.11.1"
+VALIDATION_SCHEMA_VERSION = "1.1"
+RULESET_VERSION = "2026.12.1"
 _IUPAC_DNA = frozenset("ACGTRYSWKMBDHVN")
 
 
@@ -62,8 +63,9 @@ class ValidatedAnnotation:
     """Hold parsed inputs together with their deterministic validation result.
 
     Analysis workflows use this internal bundle to avoid parsing the same FASTA
-    and GFF3 files again after validation. ``validate_annotation`` remains the
-    stable JSON-safe public interface for callers that only need validation.
+    and GFF3 (or GenBank) files again after validation. ``validate_annotation``
+    remains the stable JSON-safe public interface for callers that only need
+    validation.
     """
 
     genome: dict[str, str]
@@ -97,6 +99,14 @@ RULES = {
             "error",
             "Each FASTA sequence must have a non-empty, unique identifier and sequence.",
             "https://www.ncbi.nlm.nih.gov/genbank/fastaformat/",
+        ),
+        ValidationRule(
+            "GENBANK_PARSE",
+            "Parseable GenBank records",
+            "format",
+            "error",
+            "Each GenBank record needs an identifier and sequence, and each feature a location that 1-based inclusive rows can represent.",
+            "https://www.insdc.org/submitting-standards/feature-table/",
         ),
         ValidationRule(
             "FASTA_ALPHABET",
@@ -472,6 +482,45 @@ def load_and_validate_annotation(
         features = list(parse_gff(gff_path))
     except (OSError, ValueError) as error:
         findings.append(_finding("GFF_PARSE", str(error)))
+    return _validated(
+        genome, features, findings, "gff3", {"fasta": fasta_path, "gff3": gff_path},
+        {"fasta_sequences": len(genome), "gff3_rows": len(features)},
+    )
+
+
+def load_and_validate_genbank(genbank_path: Path) -> ValidatedAnnotation:
+    """Parse one GenBank file and validate it like a FASTA/GFF3 pair.
+
+    Records and features become the same internal sequences and GFF3-style
+    features (see :func:`annostat.genbank.parse_genbank`), so every later
+    check and calculation is shared with the FASTA/GFF3 path.
+    """
+
+    genbank_path = Path(genbank_path)
+    findings: list[ValidationFinding] = []
+    genome: dict[str, str] = {}
+    features: list[Feature] = []
+    try:
+        genome, features, skipped = parse_genbank(genbank_path)
+        findings.extend(_finding("GENBANK_PARSE", message, severity="warning") for message in skipped)
+    except (OSError, ValueError) as error:
+        findings.append(_finding("GENBANK_PARSE", str(error)))
+        genome, features = {}, []
+    return _validated(
+        genome, features, findings, "genbank", {"genbank": genbank_path},
+        {"genbank_records": len(genome), "feature_rows": len(features)},
+    )
+
+
+def _validated(
+    genome: dict[str, str],
+    features: list[Feature],
+    findings: list[ValidationFinding],
+    input_format: str,
+    inputs: dict[str, Path],
+    record_counts: dict[str, int],
+) -> ValidatedAnnotation:
+    """Run the format-independent checks and build the validation result."""
 
     if genome:
         findings.extend(_alphabet_findings(genome))
@@ -486,9 +535,9 @@ def load_and_validate_annotation(
     findings.sort(key=_sort_key)
     severity_counts = Counter(finding.severity for finding in findings)
     rule_counts = Counter(finding.rule_id for finding in findings)
-    input_files = {"fasta": str(fasta_path), "gff3": str(gff_path)}
+    input_files = {name: str(path) for name, path in inputs.items()}
     input_sha256 = {}
-    for name, path in (("fasta", fasta_path), ("gff3", gff_path)):
+    for name, path in inputs.items():
         if path.is_file():
             input_sha256[name] = _sha256(path)
 
@@ -497,11 +546,11 @@ def load_and_validate_annotation(
         "ruleset_version": RULESET_VERSION,
         "annostat_version": __version__,
         "valid": severity_counts["error"] == 0,
+        "input_format": input_format,
         "input_files": input_files,
         "input_sha256": input_sha256,
         "record_counts": {
-            "fasta_sequences": len(genome),
-            "gff3_rows": len(features),
+            **record_counts,
             "cds_rows": sum(feature.type == "CDS" for feature in features),
         },
         "severity_counts": {
@@ -538,6 +587,12 @@ def validate_annotation(fasta_path: Path, gff_path: Path) -> dict[str, object]:
     """Validate paired inputs and return a deterministic, JSON-safe result."""
 
     return load_and_validate_annotation(fasta_path, gff_path).validation
+
+
+def validate_genbank(genbank_path: Path) -> dict[str, object]:
+    """Validate one GenBank file and return a deterministic, JSON-safe result."""
+
+    return load_and_validate_genbank(genbank_path).validation
 
 
 def canonical_json(result: Mapping[str, object]) -> str:

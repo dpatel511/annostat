@@ -20,7 +20,7 @@ from annostat.filtering import CdsFilter
 from annostat.ncbi import fetch_genomes
 from annostat.qc import genetic_code_check_text
 from annostat.sequences import SUPPORTED_GENETIC_CODES
-from annostat.validation import validate_annotation, write_validation
+from annostat.validation import validate_annotation, validate_genbank, write_validation
 from annostat.workflow import run_analysis
 
 
@@ -51,7 +51,7 @@ def build_root_parser() -> argparse.ArgumentParser:
         ),
         epilog=(
             "commands:\n"
-            "  analyze     analyze one FASTA/GFF3 annotation pair\n"
+            "  analyze     analyze one FASTA/GFF3 annotation pair or GenBank file\n"
             "  validate    check deterministic structural integrity\n"
             "  summarize   aggregate completed Annostat summaries\n"
             "  compare     compare annotation profiles; optionally match CDS pairs\n"
@@ -71,20 +71,25 @@ def build_parser(prog: str = "annostat") -> argparse.ArgumentParser:
 
     parser = argparse.ArgumentParser(
         prog=prog,
-        description="Analyze bacterial or fungal GFF3 annotations against a genome FASTA file.",
+        description="Analyze bacterial or fungal GFF3 annotations against a genome FASTA file, or one GenBank file.",
         epilog=(
             "examples:\n"
             "  %(prog)s -f genome.fna -g annotations.gff3\n"
             "  %(prog)s -f genome.fna -g annotations.gff3 -o results --table-format tsv\n"
-            "  %(prog)s -f genome.fna -g annotations.gff3 --profile\n\n"
+            "  %(prog)s -f genome.fna -g annotations.gff3 --profile\n"
+            "  %(prog)s --genbank annotation.gbff -o results\n\n"
             "Writes an offline HTML report, JSON summary, analysis tables, CDS FASTA files, "
             "validation results, and publication-ready SVG charts. Exit status 0 indicates "
             "a completed analysis; invalid inputs or options return status 2."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument("-f", "--fasta", required=True, type=Path, metavar="FILE", help="genome FASTA file")
-    parser.add_argument("-g", "--gff", required=True, type=Path, metavar="FILE", help="GFF3 annotation file")
+    parser.add_argument("-f", "--fasta", type=Path, metavar="FILE", help="genome FASTA file (with -g)")
+    parser.add_argument("-g", "--gff", type=Path, metavar="FILE", help="GFF3 annotation file (with -f)")
+    parser.add_argument(
+        "--genbank", type=Path, metavar="FILE",
+        help="GenBank file with sequences and annotations (.gbk/.gbff), instead of -f/-g",
+    )
     parser.add_argument(
         "-o", "--output", type=Path, default=Path("annostat_output"), metavar="DIR",
         help="output directory (default: annostat_output)",
@@ -101,8 +106,8 @@ def build_parser(prog: str = "annostat") -> argparse.ArgumentParser:
     parser.add_argument(
         "--genetic-code", type=int, choices=(1, 3, 4, 11, 25), default=None, metavar="TABLE",
         help=(
-            "override the NCBI translation table; otherwise use GFF3 transl_table "
-            "or fall back to 11"
+            "override the NCBI translation table; otherwise use GFF3 or GenBank "
+            "transl_table or fall back to 11"
         ),
     )
     filter_group = parser.add_argument_group(
@@ -146,7 +151,8 @@ def build_validate_parser() -> argparse.ArgumentParser:
         ),
         epilog=(
             "example:\n"
-            "  annostat validate -f genome.fna -g annotations.gff3 -o validation\n\n"
+            "  annostat validate -f genome.fna -g annotations.gff3 -o validation\n"
+            "  annostat validate --genbank annotation.gbff -o validation\n\n"
             "Exit status 0 means the selected failure threshold was not reached; "
             "status 1 means it was reached. JSON and TSV results are written only "
             "when validation finds an issue."
@@ -154,12 +160,16 @@ def build_validate_parser() -> argparse.ArgumentParser:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
-        "-f", "--fasta", required=True, type=Path, metavar="FILE",
-        help="genome FASTA file",
+        "-f", "--fasta", type=Path, metavar="FILE",
+        help="genome FASTA file (with -g)",
     )
     parser.add_argument(
-        "-g", "--gff", required=True, type=Path, metavar="FILE",
-        help="matching GFF3 annotation file",
+        "-g", "--gff", type=Path, metavar="FILE",
+        help="matching GFF3 annotation file (with -f)",
+    )
+    parser.add_argument(
+        "--genbank", type=Path, metavar="FILE",
+        help="GenBank file with sequences and annotations (.gbk/.gbff), instead of -f/-g",
     )
     parser.add_argument(
         "-o", "--output", type=Path, default=Path("annostat_validation"), metavar="DIR",
@@ -209,11 +219,12 @@ def build_compare_parser() -> argparse.ArgumentParser:
 
     parser = argparse.ArgumentParser(
         prog="annostat compare",
-        description="Compare two or more bacterial or fungal FASTA/GFF3 annotation datasets.",
+        description="Compare two or more bacterial or fungal FASTA/GFF3 or GenBank annotation datasets.",
         epilog=(
             "examples:\n"
             "  annostat compare --genome genome-a a.fna a.gff3 --genome genome-b b.fna b.gff3\n"
             "  annostat compare --gene-level --genome A genome.fna a.gff3 --genome B genome.fna b.gff3\n"
+            "  annostat compare --gene-level --genbank-genome A a.gbff --genbank-genome B b.gbff\n"
             "  annostat compare --genome sample sample.fna sample.gff3 --reference GCF_000007145.1\n\n"
             "Default: aggregate profiles only; individual CDS models are not matched.\n"
             "Use --gene-level for exactly two annotations on identical genome sequences and IDs.\n\n"
@@ -222,9 +233,14 @@ def build_compare_parser() -> argparse.ArgumentParser:
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
+    # Both options append to one list, so datasets keep their command-line order.
     parser.add_argument(
-        "--genome", action="append", nargs=3, metavar=("LABEL", "FASTA", "GFF3"),
+        "--genome", dest="genomes", action="append", nargs=3, metavar=("LABEL", "FASTA", "GFF3"),
         help="labelled local genome input; repeat for each dataset",
+    )
+    parser.add_argument(
+        "--genbank-genome", dest="genomes", action="append", nargs=2, metavar=("LABEL", "GENBANK"),
+        help="labelled local GenBank input (.gbk/.gbff); repeatable and mixable with --genome",
     )
     parser.add_argument(
         "--gene-level", action="store_true",
@@ -287,6 +303,15 @@ def _positive_int(value: str) -> int:
         raise argparse.ArgumentTypeError("must be a positive integer")
     return parsed
 
+
+
+def _check_input_choice(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    """Require either -f/-g together or --genbank alone, before any processing."""
+
+    if args.genbank is not None and (args.fasta is not None or args.gff is not None):
+        parser.error("--genbank cannot be combined with -f/--fasta or -g/--gff")
+    if args.genbank is None and (args.fasta is None or args.gff is None):
+        parser.error("provide both -f/--fasta and -g/--gff, or --genbank")
 
 
 def _percentage(part: int, whole: int) -> str:
@@ -407,6 +432,7 @@ def _main_analysis(command_arguments: list[str], prog: str = "annostat") -> int:
 
     parser = build_parser(prog)
     args = parser.parse_args(command_arguments)
+    _check_input_choice(parser, args)
     if (
         args.min_cds_length is not None
         and args.max_cds_length is not None
@@ -422,8 +448,11 @@ def _main_analysis(command_arguments: list[str], prog: str = "annostat") -> int:
     started = perf_counter()
     if not args.quiet:
         print(f"Annostat {__version__} | genome annotation analysis", file=sys.stderr)
-        print(f"  FASTA  {args.fasta.resolve()}", file=sys.stderr)
-        print(f"  GFF3   {args.gff.resolve()}\n", file=sys.stderr)
+        if args.genbank is not None:
+            print(f"  GenBank  {args.genbank.resolve()}\n", file=sys.stderr)
+        else:
+            print(f"  FASTA  {args.fasta.resolve()}", file=sys.stderr)
+            print(f"  GFF3   {args.gff.resolve()}\n", file=sys.stderr)
     step = 0
 
     def report_progress(message: str) -> None:
@@ -443,6 +472,7 @@ def _main_analysis(command_arguments: list[str], prog: str = "annostat") -> int:
             profile=args.profile,
             cds_filter=cds_filter,
             genetic_code=args.genetic_code,
+            genbank_path=args.genbank,
         )
     except (OSError, ValueError) as error:
         _runtime_error(parser, error)
@@ -456,8 +486,10 @@ def _main_validate(arguments: list[str]) -> int:
 
     parser = build_validate_parser()
     args = parser.parse_args(arguments)
+    _check_input_choice(parser, args)
     try:
-        result = validate_annotation(args.fasta, args.gff)
+        result = (validate_genbank(args.genbank) if args.genbank is not None
+                  else validate_annotation(args.fasta, args.gff))
         counts = result["severity_counts"]
         finding_count = sum(counts.values())
         files = write_validation(args.output, result) if finding_count else []
@@ -527,13 +559,15 @@ def _main_compare(arguments: list[str]) -> int:
             parser.error(f"genetic code for {label!r} must be 1, 3, 4, 11, or 25")
         code_overrides[label] = code
     datasets = [
-        GenomeInput(label, Path(fasta), Path(gff), genetic_code=code_overrides.get(label))
-        for label, fasta, gff in (args.genome or [])
+        GenomeInput(values[0], None, None, genetic_code=code_overrides.get(values[0]), genbank=Path(values[1]))
+        if len(values) == 2 else
+        GenomeInput(values[0], Path(values[1]), Path(values[2]), genetic_code=code_overrides.get(values[0]))
+        for values in (args.genomes or [])
     ]
     try:
         requested_count = len(datasets) + len(args.references or [])
         if requested_count < 2:
-            parser.error("provide at least two inputs using --genome and/or --reference")
+            parser.error("provide at least two inputs using --genome, --genbank-genome and/or --reference")
         if args.gene_level and requested_count != 2:
             parser.error("--gene-level requires exactly two annotations; run each pair separately or omit --gene-level for aggregate profiles")
         requested_labels = [dataset.label for dataset in datasets] + (args.references or [])
@@ -565,6 +599,9 @@ def _main_compare(arguments: list[str]) -> int:
                 print("  Tip    add --gene-level with exactly two inputs to inspect individual CDS pairs", file=sys.stderr)
             for dataset in datasets:
                 print(f"  {dataset.label}", file=sys.stderr)
+                if dataset.genbank is not None:
+                    print(f"    GenBank  {dataset.genbank}", file=sys.stderr)
+                    continue
                 print(f"    FASTA  {dataset.fasta}", file=sys.stderr)
                 print(f"    GFF3   {dataset.gff}", file=sys.stderr)
             print(file=sys.stderr)

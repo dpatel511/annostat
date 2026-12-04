@@ -58,6 +58,18 @@ def render_html_report(
     validation = summary["validation"]
     filtered_export = summary["filtered_export"]
     input_files = summary["input_files"]
+    # GenBank input is one file holding both sequences and annotations.
+    genbank = summary.get("input_format") == "genbank"
+    annotation_format = "GenBank" if genbank else "GFF3"
+    if genbank:
+        subtitle = f'{Path(input_files["genbank"]).name} (GenBank sequences and annotations)'
+        input_rows = f'<dt>GenBank</dt><dd>{escape(str(input_files["genbank"]))}</dd>'
+        hash_names = (("GenBank", "genbank"),)
+    else:
+        subtitle = f'{Path(input_files["gff3"]).name} analyzed against {Path(input_files["fasta"]).name}'
+        input_rows = (f'<dt>FASTA</dt><dd>{escape(str(input_files["fasta"]))}</dd>\n'
+                      f'    <dt>GFF3</dt><dd>{escape(str(input_files["gff3"]))}</dd>')
+        hash_names = (("FASTA", "fasta"), ("GFF3", "gff3"))
     performance = summary["performance"]
     stage_rows = "".join(
         f"<tr><td>{escape(label.replace('_', ' ').title())}</td><td>{seconds:.4f} s</td></tr>"
@@ -99,6 +111,10 @@ def render_html_report(
     validation_counts = validation["severity_counts"]
     validation_status = "Pass" if validation["valid"] else "Fail"
     validation_hashes = validation.get("input_sha256", {})
+    hash_rows = "\n    ".join(
+        f'<dt>{label} SHA-256</dt><dd>{escape(str(validation_hashes.get(key, "not available")))}</dd>'
+        for label, key in hash_names
+    )
     filter_panel = ""
     if filtered_export["active"]:
         criteria = []
@@ -149,7 +165,7 @@ table{{width:100%;border-collapse:collapse}} td{{border-bottom:1px solid var(--l
 <header><strong>Annostat</strong><span>version {escape(str(summary["annostat_version"]))}</span></header>
 <main>
 <h1>Genome annotation report</h1>
-<p class="subtitle">{escape(Path(input_files["gff3"]).name)} analyzed against {escape(Path(input_files["fasta"]).name)}</p>
+<p class="subtitle">{escape(subtitle)}</p>
 <section class="metrics">{metrics}</section>
 <section class="summary-grid">
   <article class="panel"><h2>Annotation summary</h2><dl>
@@ -170,15 +186,13 @@ table{{width:100%;border-collapse:collapse}} td{{border-bottom:1px solid var(--l
     <dt>Errors</dt><dd>{int(validation_counts["error"]):,}</dd>
     <dt>Warnings</dt><dd>{int(validation_counts["warning"]):,}</dd>
     <dt>Ruleset</dt><dd>{escape(str(validation["ruleset_version"]))}</dd>
-    <dt>FASTA SHA-256</dt><dd>{escape(str(validation_hashes.get("fasta", "not available")))}</dd>
-    <dt>GFF3 SHA-256</dt><dd>{escape(str(validation_hashes.get("gff3", "not available")))}</dd>
+    {hash_rows}
     <dt>Scientific fingerprint</dt><dd>{escape(str(summary["scientific_fingerprint"]))}</dd>
   </dl><p class="metric-note">Validation covers deterministic file integrity. Biological findings remain review candidates.</p></article>
   <article class="panel"><h2>Performance</h2><table>{stage_rows}<tr><td>Total measured stages</td><td>{performance["total_seconds"]:.4f} s</td></tr><tr><td>Peak Python memory</td><td>{escape(peak_memory_text)}</td></tr></table></article>
   <article class="panel"><h2>Methods and provenance</h2><dl>
-    <dt>Translation table</dt><dd>NCBI genetic code {int(summary["genetic_code"])} ({escape(str(summary["genetic_code_source"]).replace("_", " "))}){f"; per-CDS GFF3 transl_table: {declared_tables}" if declared_tables else ""}</dd>
-    <dt>FASTA</dt><dd>{escape(str(input_files["fasta"]))}</dd>
-    <dt>GFF3</dt><dd>{escape(str(input_files["gff3"]))}</dd>
+    <dt>Translation table</dt><dd>NCBI genetic code {int(summary["genetic_code"])} ({escape(str(summary["genetic_code_source"]).replace("_", " "))}){f"; per-CDS {annotation_format} transl_table: {declared_tables}" if declared_tables else ""}</dd>
+    {input_rows}
     <dt>Codon calculation</dt><dd>Pooled across complete CDS codons</dd>
   </dl></article>
 </section>

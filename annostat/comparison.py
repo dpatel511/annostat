@@ -35,18 +35,22 @@ from annostat.sequences import (
     recognized_start_codons,
     resolve_genetic_code,
 )
-from annostat.validation import load_and_validate_annotation
+from annostat.validation import load_and_validate_annotation, load_and_validate_genbank
 
 
 @dataclass(frozen=True, slots=True)
 class GenomeInput:
-    """Identify one labelled FASTA/GFF3 pair in a comparison."""
+    """Identify one labelled FASTA/GFF3 pair, or one GenBank file, in a comparison.
+
+    For GenBank input, ``fasta`` and ``gff`` are ``None`` and ``genbank`` names the file.
+    """
 
     label: str
-    fasta: Path
-    gff: Path
+    fasta: Path | None
+    gff: Path | None
     metadata: dict[str, object] | None = None
     genetic_code: int | None = None
+    genbank: Path | None = None
 
 
 def _cog_ids(feature: Feature) -> set[str]:
@@ -136,8 +140,10 @@ def _annotation_profile(dataset: GenomeInput, models: list[CdsModel] | None = No
                         context_features: list[Feature] | None = None) -> dict[str, object]:
     """Calculate the normalized comparison profile for one input dataset."""
 
-    validated = load_and_validate_annotation(dataset.fasta, dataset.gff)
+    validated = (load_and_validate_genbank(dataset.genbank) if dataset.genbank is not None
+                 else load_and_validate_annotation(dataset.fasta, dataset.gff))
     validation = validated.validation
+    input_format = validation["input_format"]
     if not validation["valid"]:
         errors = [
             finding for finding in validation["findings"]
@@ -159,7 +165,7 @@ def _annotation_profile(dataset: GenomeInput, models: list[CdsModel] | None = No
         and feature.attributes.get("Is_circular", "").lower() == "true"
     )
     genetic_code = resolve_genetic_code(features, dataset.genetic_code)
-    genetic_code_source = resolve_genetic_code_source(features, dataset.genetic_code)
+    genetic_code_source = resolve_genetic_code_source(features, dataset.genetic_code, input_format)
     findings = feature_quality_findings(features, genome, circular_seqids, genetic_code in BACTERIAL_GENETIC_CODES)
     start_counts: Counter[str] = Counter()
     table_counts: Counter[int] = Counter()
@@ -213,7 +219,10 @@ def _annotation_profile(dataset: GenomeInput, models: list[CdsModel] | None = No
     cog_data_available = bool(cog_counts)
     cog_total = sum(cog_counts.values())
     start_total = sum(start_counts.values())
-    metadata = {**_gff_metadata(dataset.gff), **(dataset.metadata or {})}
+    # GenBank header metadata is not read (see annostat.genbank).
+    source_metadata = (_gff_metadata(dataset.gff) if dataset.genbank is None
+                       else {"input_source": "Local files"})
+    metadata = {**source_metadata, **(dataset.metadata or {})}
     organism_name = metadata.get("organism_name")
     profile = {
         "label": dataset.label,
@@ -233,7 +242,8 @@ def _annotation_profile(dataset: GenomeInput, models: list[CdsModel] | None = No
         "genetic_code_counts": {str(code): count for code, count in sorted(table_counts.items())},
         "checkm_completeness": metadata.get("checkm_completeness"),
         "checkm_contamination": metadata.get("checkm_contamination"),
-        "inputs": {"fasta": str(dataset.fasta), "gff3": str(dataset.gff)},
+        "input_format": input_format,
+        "inputs": dict(validation["input_files"]),
         "sha256": dict(validation["input_sha256"]),
         "validation": {
             "valid": validation["valid"],
@@ -447,8 +457,10 @@ def _render_report(summary: dict[str, object], plot_paths: list[Path]) -> str:
         f'<td>{escape(str(profile["label"]))}</td>'
         f'<td>{_assembly_display(profile["assembly_accession"])}</td>'
         f'<td>{escape(str(profile["annotation_provider"] or profile["annotation_pipeline"] or "Not provided"))}</td>'
-        f'<td>{escape(Path(profile["inputs"]["fasta"]).name)}</td>'
-        f'<td>{escape(Path(profile["inputs"]["gff3"]).name)}</td></tr>'
+        + (f'<td colspan="2">{escape(Path(profile["inputs"]["genbank"]).name)} (GenBank)</td></tr>'
+           if profile["input_format"] == "genbank" else
+           f'<td>{escape(Path(profile["inputs"]["fasta"]).name)}</td>'
+           f'<td>{escape(Path(profile["inputs"]["gff3"]).name)}</td></tr>')
         for profile in profiles
     )
     heading = "<h1>Genome annotation comparison</h1>"
@@ -577,7 +589,7 @@ def run_comparison(
             "At least one annotation source does not provide COG categories. Category coverage, profile distances, and category plots involving that dataset are not available. COG-ID overlap is evaluated separately when both sources supply IDs."
         )
     summary = {
-        "schema_version": "1.2",
+        "schema_version": "1.3",
         "calculation_policy": CALCULATION_POLICY,
         "annostat_version": __version__,
         "analysis_type": "comparative_annotation_profile",
