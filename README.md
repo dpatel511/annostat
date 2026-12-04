@@ -114,6 +114,21 @@ See the [gene-comparison reference](https://github.com/dpatel511/annostat/blob/m
 formulas and limitations, or the [demonstration](https://github.com/dpatel511/annostat/blob/main/docs/gene-level-demo.md) for a
 short presentation using real annotation files.
 
+## Worked examples
+
+"Why did my gene count change?" answered on public annotations, with inputs,
+hashes, exact commands and expected output ([overview](https://github.com/dpatel511/annostat/blob/main/docs/examples/README.md)):
+
+- [Same genome, two tools](https://github.com/dpatel511/annostat/blob/main/docs/examples/same-genome-two-tools.md):
+  RefSeq, Prokka and Bakta on *B. subtilis*; the count difference split into
+  per-model outcomes.
+- [Same tool, new version](https://github.com/dpatel511/annostat/blob/main/docs/examples/same-tool-new-version.md):
+  Bakta 1.1 and 1.12.2; identical models and proteins, changed product text.
+- [Wrong genetic code](https://github.com/dpatel511/annostat/blob/main/docs/examples/wrong-genetic-code.md):
+  *M. genitalium* Bakta output read with table 11, table 4 and from GenBank.
+- [Draft assembly](https://github.com/dpatel511/annostat/blob/main/docs/examples/draft-assembly.md):
+  partial CDSs at contig edges and NCBI's translated incomplete final codon.
+
 ## Other workflows
 
 Filters create additional exports and do not change the full analysis. All enabled
