@@ -146,12 +146,12 @@ body.gene-comparison{--ink:#1c2530;--muted:#5d6876;--line:#e2e6eb;--rule:#cfd5dc
 
 /* Visual system (2026-11): one outcome palette across figure, tables and text */
 body.gene-comparison{--o-unchanged:#2b7a6d;--o-start_changed:#4f7cc0;--o-stop_changed:#7f72c2;--o-duplicate_structure:#e6c36a;
-  --o-boundary_alternative:#ddb054;--o-internal_change:#cf9b3d;--o-partial_overlap:#bb8531;--o-frame_disagreement:#9b6a2f;--o-no_overlap:#c9d0d8;
+  --o-boundary_alternative:#ddb054;--o-internal_change:#cf9b3d;--o-partial_overlap:#bb8531;--o-frame_disagreement:#9b6a2f;--o-overlaps_paired:#8c97a5;--o-no_overlap:#c9d0d8;
   --serif:Charter,"Bitstream Charter","Sitka Heading",Cambria,Georgia,serif}
 .gene-o-unchanged{background:var(--o-unchanged)}.gene-o-start_changed{background:var(--o-start_changed)}.gene-o-stop_changed{background:var(--o-stop_changed)}
 .gene-o-duplicate_structure{background:var(--o-duplicate_structure)}.gene-o-boundary_alternative{background:var(--o-boundary_alternative)}
 .gene-o-internal_change{background:var(--o-internal_change)}.gene-o-partial_overlap{background:var(--o-partial_overlap)}
-.gene-o-frame_disagreement{background:var(--o-frame_disagreement)}.gene-o-no_overlap{background:var(--o-no_overlap)}
+.gene-o-frame_disagreement{background:var(--o-frame_disagreement)}.gene-o-overlaps_paired{background:var(--o-overlaps_paired)}.gene-o-no_overlap{background:var(--o-no_overlap)}
 .gene-t-unchanged{color:var(--o-unchanged)}.gene-t-start_changed{color:var(--o-start_changed)}.gene-t-partial_overlap{color:#a87425}.gene-t-no_overlap{color:#6b7682}
 .gene-comparison header{border-top:3px solid #1f3a5f}
 .gene-comparison h1{font-family:var(--serif);font-size:34px;font-weight:600;letter-spacing:-.01em}
@@ -190,4 +190,4 @@ body.gene-comparison{--o-unchanged:#2b7a6d;--o-start_changed:#4f7cc0;--o-stop_ch
 @media(max-width:700px){.gene-fate{padding:14px 12px}.gene-fate-row{grid-template-columns:1fr;gap:6px}.gene-fate-links-row{height:22px}.gene-fate-links-row .gene-fate-name{display:none}
   .gene-fate-track{height:28px}.gene-comparison h1{font-size:26px}.gene-report h2{font-size:20px}.gene-lead{font-size:16px}.gene-fate-name small{margin-left:0}}
 @media print{.gene-fate{background:none}}
-.gene-report tr[data-outcome="unchanged"] .gene-mini{--c:var(--o-unchanged)}.gene-report tr[data-outcome="start_changed"] .gene-mini{--c:var(--o-start_changed)}.gene-report tr[data-outcome="stop_changed"] .gene-mini{--c:var(--o-stop_changed)}.gene-report tr[data-outcome="duplicate_structure"] .gene-mini{--c:var(--o-duplicate_structure)}.gene-report tr[data-outcome="boundary_alternative"] .gene-mini{--c:var(--o-boundary_alternative)}.gene-report tr[data-outcome="internal_change"] .gene-mini{--c:var(--o-internal_change)}.gene-report tr[data-outcome="partial_overlap"] .gene-mini{--c:var(--o-partial_overlap)}.gene-report tr[data-outcome="frame_disagreement"] .gene-mini{--c:var(--o-frame_disagreement)}.gene-report tr[data-outcome="no_overlap"] .gene-mini{--c:var(--o-no_overlap)}.gene-report .gene-outcome-table .gene-mini-b{opacity:.55}
+.gene-report tr[data-outcome="unchanged"] .gene-mini{--c:var(--o-unchanged)}.gene-report tr[data-outcome="start_changed"] .gene-mini{--c:var(--o-start_changed)}.gene-report tr[data-outcome="stop_changed"] .gene-mini{--c:var(--o-stop_changed)}.gene-report tr[data-outcome="duplicate_structure"] .gene-mini{--c:var(--o-duplicate_structure)}.gene-report tr[data-outcome="boundary_alternative"] .gene-mini{--c:var(--o-boundary_alternative)}.gene-report tr[data-outcome="internal_change"] .gene-mini{--c:var(--o-internal_change)}.gene-report tr[data-outcome="partial_overlap"] .gene-mini{--c:var(--o-partial_overlap)}.gene-report tr[data-outcome="frame_disagreement"] .gene-mini{--c:var(--o-frame_disagreement)}.gene-report tr[data-outcome="overlaps_paired"] .gene-mini{--c:var(--o-overlaps_paired)}.gene-report tr[data-outcome="no_overlap"] .gene-mini{--c:var(--o-no_overlap)}.gene-report .gene-outcome-table .gene-mini-b{opacity:.55}

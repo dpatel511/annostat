@@ -69,10 +69,10 @@ async function unclipped(page, selector) {
             assert.equal(await page.locator(`tr[data-consequence="${key}"] .gene-result-count strong`).innerText(), count.toLocaleString('en-US'));
           }
           // Independent per-model outcome recount: each CDS model once, by its most similar relationship.
-          const order = ['unchanged','start_changed','stop_changed','duplicate_structure','boundary_alternative','internal_change','partial_overlap','frame_disagreement','no_overlap'];
+          const order = ['unchanged','start_changed','stop_changed','duplicate_structure','boundary_alternative','internal_change','partial_overlap','frame_disagreement','overlaps_paired','no_overlap'];
           const outcomeOf = r => {
             if (r.status === 'matched') return r.relationship === 'exact' ? 'unchanged' : r.relationship === 'start_shift' ? 'start_changed' : 'stop_changed';
-            if (r.status === 'unmatched') return 'no_overlap';
+            if (r.status === 'unmatched') return r.overlaps_paired_ids ? 'overlaps_paired' : 'no_overlap';
             if (r.relationship === 'exact') return 'duplicate_structure';
             if (r.relationship === 'start_shift' || r.relationship === 'stop_shift') return 'boundary_alternative';
             if (r.relationship === 'frame_disagreement') return 'frame_disagreement';
@@ -93,9 +93,12 @@ async function unclipped(page, selector) {
               else assert.equal(n, 0, 'hidden outcome row has models');
             }
           }
-          if (await page.locator('button[data-filter-outcome="no_overlap"]').count()) {
-            await page.locator('button[data-filter-outcome="no_overlap"]').click();
-            assert.equal((await info()).recordsDisplay, gene.relationships.filter(r => r.status === 'unmatched').length, 'outcome jump');
+          for (const outcome of ['overlaps_paired', 'no_overlap']) {
+            const jump = page.locator(`button[data-filter-outcome="${outcome}"]`);
+            if (!await jump.count()) continue;
+            await jump.click();
+            assert.equal((await info()).recordsDisplay, gene.relationships.filter(r => outcomeOf(r) === outcome).length, 'outcome jump');
+            assert.notEqual(await page.locator(`.gene-fate-legend .gene-o-${outcome}`).evaluate(e => getComputedStyle(e).backgroundColor), 'rgba(0, 0, 0, 0)', 'outcome colour');
           }
           await page.locator('#gene-view').selectOption('all');
           assert.equal((await info()).recordsDisplay, gene.relationships.length);
@@ -136,7 +139,7 @@ async function unclipped(page, selector) {
           }
           // Inspect one representative of every available relationship/evidence type.
           const selected = new Map();
-          gene.relationships.forEach(r => {const k = r.status+'/'+r.relationship+'/'+r.protein_consequence; if (!selected.has(k)) selected.set(k,r);});
+          gene.relationships.forEach(r => {const k = r.status+'/'+r.relationship+'/'+r.protein_consequence+'/'+outcomeOf(r); if (!selected.has(k)) selected.set(k,r);});
           for (const fact of gene.source_context?.observations || []) {
             const key = 'source-context/' + fact.observation;
             if (!selected.has(key)) {
@@ -157,6 +160,7 @@ async function unclipped(page, selector) {
             const detail = await page.locator('#gene-detail').innerText();
             for (const side of ['a','b']) if (row['id_'+side]) assert(detail.includes(row['id_'+side]));
             assert(detail.includes('1-based inclusive'), 'coordinate system not disclosed');
+            if (row.overlaps_paired_ids) assert(detail.includes(row.overlaps_paired_ids), 'overlapped paired models not named');
             if (row.status !== 'matched') {
               assert.equal(await page.locator('.gene-detail-stats').count(),0);
               if (gene.source_context) {

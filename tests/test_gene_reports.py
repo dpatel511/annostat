@@ -54,7 +54,7 @@ class GeneReportTests(unittest.TestCase):
         for label, total in gene["cds_counts"].items():
             counts = outcomes[label]
             self.assertEqual(sum(counts.values()), total, label)
-            self.assertEqual(counts["no_overlap"], gene["unmatched_cds_counts"][label])
+            self.assertEqual(counts["no_overlap"] + counts["overlaps_paired"], gene["unmatched_cds_counts"][label])
             self.assertEqual(sum(counts[key] for key in ("unchanged", "start_changed", "stop_changed")),
                              gene["status_counts"]["matched"])
         self.assertEqual(payload["model_outcomes"], gene["model_outcomes"])

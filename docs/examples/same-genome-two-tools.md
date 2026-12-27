@@ -41,12 +41,14 @@ Expected output (trimmed):
   RefSeq: 4,237 CDS; 99 without an accepted pair; 95 unmatched
   Bakta: 4,224 CDS; 86 without an accepted pair; 81 unmatched
       3 Bakta	frame_disagreement
-     81 Bakta	no_overlap
+     65 Bakta	no_overlap
+     16 Bakta	overlaps_paired
       2 Bakta	partial_overlap
     385 Bakta	start_changed
    3753 Bakta	unchanged
       3 RefSeq	frame_disagreement
-     95 RefSeq	no_overlap
+     76 RefSeq	no_overlap
+     19 RefSeq	overlaps_paired
       1 RefSeq	partial_overlap
     385 RefSeq	start_changed
    3753 RefSeq	unchanged
@@ -60,13 +62,14 @@ column 8; `comparison.txt` lists the same counts under "CDS model outcomes"), so
 the outcomes sum to each source's CDS count:
 
 - RefSeq: 3,753 unchanged + 385 start changed + 1 partial overlap + 3 frame
-  disagreements + 95 without an overlapping call = 4,237
-- Bakta: 3,753 + 385 + 2 + 3 + 81 = 4,224
+  disagreements + 19 that overlap only Bakta models already paired with another
+  RefSeq CDS + 76 without an overlapping call = 4,237
+- Bakta: 3,753 + 385 + 2 + 3 + 16 + 65 = 4,224
 
 Each accepted pair contributes one model to each side, so the paired outcomes
 (unchanged, start changed, stop changed) are always equal. The difference comes
 only from the unpaired outcomes:
-4,237 − 4,224 = (95 − 81) + (1 − 2) + (3 − 3) = 13.
+4,237 − 4,224 = (76 − 65) + (19 − 16) + (1 − 2) + (3 − 3) = 13.
 
 To list the models behind a number, filter `tables/gene_models.tsv` by `source`
 (column 1) and `outcome` (column 8). It gives coordinates (1-based inclusive),
@@ -111,9 +114,9 @@ annostat compare --gene-level \
   -o prokka-vs-bakta
 awk -F'\t' '$3=="CDS" {print FILENAME, $2}' prokka-NC_000964.3.gff3 \
   bakta-1.12.2/annotation.gff3 | sort | uniq -c
-awk -F'\t' 'NR==FNR {if ($1=="Bakta" && $8=="no_overlap") aa[$2]=$12; next}
+awk -F'\t' 'NR==FNR {if ($1=="Bakta" && $8!="unchanged") aa[$2]=$12 " aa " $8; next}
   $3=="CDS" && match($9, /ID=[^;]+/) && (id=substr($9, RSTART+3, RLENGTH-3)) in aa {
-  print id, aa[id] " aa", $2}' prokka-vs-bakta/tables/gene_models.tsv bakta-1.12.2/annotation.gff3
+  print id, aa[id], $2}' prokka-vs-bakta/tables/gene_models.tsv bakta-1.12.2/annotation.gff3
 ```
 
 Both sequence hashes must be
@@ -131,9 +134,10 @@ public panel prepares (`examples/prepare_annotation_panel.py`). Result:
 ```
 
 All 4,213 accepted pairs have unchanged structure and identical proteins, so the
-difference of 10 is 11 − 1 models without an overlapping call. The last command
-lists Bakta's 11 with their GFF3 source: the ten `Bakta` CDSs (20–29 aa) and one
-`Pyrodigal` CDS (KBPOGL_02146, 229 aa). All other CDSs of both files come from
+difference of 10 is 11 − 1 unpaired models. The last command lists Bakta's 11 with
+their outcome and GFF3 source: ten `Bakta` CDSs (20–29 aa) without an overlapping
+call and one `Pyrodigal` CDS (KBPOGL_02146, 229 aa) that overlaps an already paired
+Prokka model in another reading frame (`overlaps_paired`). All other CDSs of both files come from
 Prodigal-family gene finders, so this agreement is not independent confirmation.
 
 ## What this does not establish

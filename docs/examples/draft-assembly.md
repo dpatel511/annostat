@@ -51,13 +51,14 @@ Stop changed: 6 / 6
 Identical structure, not unique: 0 / 0
 Start/stop alternative, not unique: 2 / 1
 [three more outcomes with 0 / 0]
-No overlapping call: 114 / 38
+Overlaps only already paired models: 25 / 6
+No overlapping call: 89 / 32
 337
 0
 0
 ```
 
-The CDS difference is 3,064 − 2,987 = (114 − 38) + (2 − 1) = 77. RefSeq marks
+The CDS difference is 3,064 − 2,987 = (89 − 32) + (25 − 6) + (2 − 1) = 77. RefSeq marks
 partial genes with `partial=true` (and `start_range`/`end_range`); the 337
 `partial_feature` QC warnings count partial GFF3 rows of every type (the 164
 partial CDS rows below plus genes, pseudogenes, rRNAs and exons), not CDS models. This Bakta output marks no partial feature,
@@ -106,14 +107,15 @@ EOF
 ```
 
 ```text
-partial 164 at a contig end 158 Counter({'no_overlap': 96, 'start_changed': 60, 'stop_changed': 4, 'unchanged': 3, 'boundary_alternative': 1})
+partial 164 at a contig end 158 Counter({'no_overlap': 74, 'start_changed': 60, 'overlaps_paired': 22, 'stop_changed': 4, 'unchanged': 3, 'boundary_alternative': 1})
 identical 3030 NCBI one residue longer 13
 cds-WP_260570666.1 True contig 59532 CDS bp 452 codons 150 trailing CG NCBI 151 ALELSR Annostat 150 ALELS
 ```
 
-158 of the 164 partial CDS models touch a contig end. 96 of RefSeq's 114 models
-without an overlapping call are partial; without them, RefSeq would have 18 such
-models against Bakta's 38. Partial models that do pair mostly have a changed
+158 of the 164 partial CDS models touch a contig end. 74 of RefSeq's 89 models
+without an overlapping call are partial; without them, RefSeq would have 15 such
+models against Bakta's 32. Another 22 partial models overlap only Bakta models that
+are already paired with another RefSeq CDS (`overlaps_paired`). Partial models that do pair mostly have a changed
 start or stop (60 and 4); their protein differences are in
 `tables/gene_comparisons.tsv` (`protein_consequence`).
 

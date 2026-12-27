@@ -27,6 +27,7 @@ GENE_COMPARISON_COLUMNS = (
       ("first_codon_positions", "first_amino_acid", "start_context")),
     "unapplied_transl_except_a", "unapplied_transl_except_b",
     "product_status_a", "product_status_b",
+    "overlaps_paired_ids", "overlaps_paired_relationships",
 )
 
 
@@ -93,6 +94,7 @@ MODEL_OUTCOME_LABELS = {
     "internal_change": "Same ends, different internal structure",
     "partial_overlap": "Partial overlap",
     "frame_disagreement": "Frame disagreement",
+    "overlaps_paired": "Overlaps only already paired models",
     "no_overlap": "No overlapping call",
 }
 PAIRED_OUTCOMES = ("unchanged", "start_changed", "stop_changed")
@@ -104,7 +106,7 @@ def row_outcome(row: dict) -> str:
     if row["status"] == "matched":
         return {"exact": "unchanged", "start_shift": "start_changed", "stop_shift": "stop_changed"}[relationship]
     if row["status"] == "unmatched":
-        return "no_overlap"
+        return "overlaps_paired" if row["overlaps_paired_ids"] is not None else "no_overlap"
     if relationship == "exact":
         return "duplicate_structure"
     if relationship in {"start_shift", "stop_shift"}:
@@ -158,10 +160,13 @@ def model_outcomes(rows: list[dict], labels: tuple[str, str]) -> dict:
         "labels": MODEL_OUTCOME_LABELS,
         "counts": counts,
         "profiles": profiles,
-        "methods": "Each CDS model of each source is counted once, by its most similar relationship: accepted pairs "
+        "methods": "Each CDS model of each source is counted once, by its most similar relationship row: accepted pairs "
                    "(unchanged structure, start changed, stop changed), then unpaired overlaps in the order identical "
                    "structure, start/stop alternative, same start and stop with different internal structure, other "
-                   "frame-compatible partial overlap and frame disagreement, then no overlapping call on the same strand. "
+                   "frame-compatible partial overlap and frame disagreement, then overlap only with same-strand models "
+                   "that are already in an accepted pair, then no overlapping call on the same strand. An unpaired model "
+                   "with rows to other unpaired models is classified by those rows alone, even if it also overlaps a "
+                   "paired model. "
                    "Counts per source sum to its CDS models. Outcomes describe structure only and do not establish gene "
                    "gain, loss or which model is correct. Profiles compare models without an overlapping call with "
                    "accepted-pair models of the same source.",
@@ -202,11 +207,12 @@ def gene_model_rows(rows: list[dict], labels: tuple[str, str], circular_lengths:
             blocks = [tuple(map(int, part.split("-"))) for part in row[f"segments_{side}"].split(";")]
             start, end = _genomic_span(blocks, strand, circular_lengths.get(seqid))
             partners = sorted((item[f"id_{other}"], item["relationship"]) for item in selected if item[f"id_{other}"] is not None)
+            partner_ids = ";".join(partner for partner, _ in partners) or row["overlaps_paired_ids"]
+            relationships = ";".join(relationship for _, relationship in partners) or row["overlaps_paired_relationships"]
             models.append({
                 "source": label, "id": identifier, "seqid": seqid, "strand": strand, "start": start, "end": end,
                 "segments": row[f"segments_{side}"], "outcome": outcome,
-                "partner_ids": ";".join(partner for partner, _ in partners) or None,
-                "partner_relationships": ";".join(relationship for _, relationship in partners) or None,
+                "partner_ids": partner_ids, "partner_relationships": relationships,
                 "protein_consequence": row["protein_consequence"] if outcome in PAIRED_OUTCOMES else None,
                 "protein_length_aa": row[f"protein_length_{side}"], "product": row[f"product_{side}"],
                 "gene": row[f"gene_{side}"], "product_status": row[f"product_status_{side}"],
@@ -400,8 +406,12 @@ def _attribute(model: CdsModel, name: str) -> str | None:
     return " ".join(value.split())
 
 
-def _row(left: CdsModel | None, right: CdsModel | None, labels: tuple[str, str], status: str) -> dict[str, object]:
-    """Build a flat, JSON/TSV-compatible relationship row."""
+def _row(left: CdsModel | None, right: CdsModel | None, labels: tuple[str, str], status: str,
+         overlapped: Iterable[CdsModel] = ()) -> dict[str, object]:
+    """Build a flat, JSON/TSV-compatible relationship row.
+
+    ``overlapped`` lists the already paired models that an unmatched model overlaps.
+    """
 
     model = left or right
     row = {"dataset_a": labels[0], "dataset_b": labels[1], "seqid": model.feature.seqid, "strand": model.feature.strand, "status": status}
@@ -466,6 +476,9 @@ def _row(left: CdsModel | None, right: CdsModel | None, labels: tuple[str, str],
     else:
         row.update(dict.fromkeys(CONSEQUENCE_COLUMNS))
         row.update(protein_consequence="unresolved", consequence_note="No accepted one-to-one CDS correspondence; no protein consequence assigned.")
+    paired = sorted((item.feature.id, _relationship(left or item, right or item)) for item in overlapped)
+    row.update(overlaps_paired_ids=";".join(identifier for identifier, _ in paired) or None,
+               overlaps_paired_relationships=";".join(kind for _, kind in paired) or None)
     return row
 
 
@@ -516,13 +529,13 @@ def compare_cds(left: Iterable[CdsModel], right: Iterable[CdsModel], labels: tup
         if i in matched_a:
             continue
         if not neighbours:
-            rows.append(_row(a[i], None, labels, "unmatched"))
+            rows.append(_row(a[i], None, labels, "unmatched", [b[j] for j in links_a[i]]))
         for j in sorted(neighbours):
             status = "candidate" if len(neighbours) == len(remaining_b[j]) == 1 else "ambiguous"
             rows.append(_row(a[i], b[j], labels, status))
     for j, neighbours in enumerate(remaining_b):
         if j not in matched_b and not neighbours:
-            rows.append(_row(None, b[j], labels, "unmatched"))
+            rows.append(_row(None, b[j], labels, "unmatched", [a[i] for i in links_b[j]]))
     rows.sort(key=lambda row: (row["seqid"], row["strand"], row["id_a"] or "", row["id_b"] or "", row["status"]))
     return {
         "schema_version": "1.8", "coordinate_system": "1-based inclusive",
