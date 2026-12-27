@@ -145,15 +145,22 @@ def product_status(model):
     return 'explicit_hypothetical' if 'hypothetical protein' in product.lower() else 'other_product_text'
 
 
-# Documented order: accepted pairs, then unpaired overlaps from most to least similar, then no overlap.
+# Documented order: accepted pairs, unpaired overlaps from most to least similar, overlap with paired models only, no overlap.
 OUTCOMES = ('unchanged', 'start_changed', 'stop_changed', 'duplicate_structure', 'boundary_alternative',
-            'internal_change', 'partial_overlap', 'frame_disagreement', 'no_overlap')
+            'internal_change', 'partial_overlap', 'frame_disagreement', 'overlaps_paired', 'no_overlap')
+
+
+def position_partners(links):
+    """Per side: every model of the other source sharing same-strand CDS positions, whatever its pairing status."""
+    partners = [defaultdict(list), defaultdict(list)]
+    for (i, j), (kind, _) in sorted(links.items()):
+        partners[0][i].append((j, kind))
+        partners[1][j].append((i, kind))
+    return partners
 
 
 def link_outcome(a, b, i, j, status, links):
     """Outcome of one expected graph entry, from the independent link kind and genomic paths."""
-    if status == 'unmatched':
-        return 'no_overlap'
     kind = links[i, j][0]
     if status == 'matched':
         return {'exact': 'unchanged', 'start_shift': 'start_changed', 'stop_shift': 'stop_changed'}[kind]
@@ -168,7 +175,15 @@ def link_outcome(a, b, i, j, status, links):
 def expected_outcomes(a, b, expected, links):
     """Each model's most similar relationship, from the independent graph and genomic paths."""
     best = [{}, {}]
+    overlapping = position_partners(links)
+    accepted = [{pair[side] for pair, status in expected.items() if status == 'matched'} for side in (0, 1)]
     for (i, j), status in expected.items():
+        if status == 'unmatched':
+            side, key = (0, i) if j is None else (1, j)
+            found = overlapping[side].get(key, [])
+            check(all(partner in accepted[1-side] for partner, _ in found), 'unmatched model overlaps an unpaired model: ' + key)
+            best[side][key] = 'overlaps_paired' if found else 'no_overlap'
+            continue
         outcome = link_outcome(a, b, i, j, status, links)
         for side, key in enumerate((i, j)):
             if key is not None and (key not in best[side] or OUTCOMES.index(outcome) < OUTCOMES.index(best[side][key])):
@@ -223,8 +238,11 @@ def check_models_table(folder, gene, a, b):
     expected, links, _ = expected_graph(a, b)
     best = expected_outcomes(a, b, expected, links)
     partners = [defaultdict(list), defaultdict(list)]
+    overlapping = position_partners(links)
     for (i, j), status in expected.items():
         if status == 'unmatched':
+            side, key = (0, i) if j is None else (1, j)
+            partners[side][key] = overlapping[side].get(key, [])
             continue
         outcome = link_outcome(a, b, i, j, status, links)
         for side, key, other in ((0, i, j), (1, j, i)):
@@ -320,8 +338,13 @@ def check_pair(gene, a, b):
     check({(r['id_a'], r['id_b']): r['status'] for r in rows} == expected, 'relationship graph differs')
     check(gene['exact_model_count'] == exact, 'exact model count differs')
     check(gene['exact_agreement'] == 2*exact/(len(a)+len(b)), 'exact agreement denominator differs')
+    overlapping = position_partners(links)
     for row in rows:
         ma, mb = a.get(row['id_a']), b.get(row['id_b'])
+        found = (sorted(overlapping[0].get(row['id_a'], []) if ma else overlapping[1].get(row['id_b'], []))
+                 if row['status'] == 'unmatched' else [])
+        check((row['overlaps_paired_ids'], row['overlaps_paired_relationships'])
+              == (';'.join(k for k, _ in found) or None, ';'.join(k for _, k in found) or None), 'overlapped paired models differ')
         for side, m in (('a', ma), ('b', mb)):
             if not m:
                 continue

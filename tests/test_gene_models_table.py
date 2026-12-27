@@ -135,6 +135,40 @@ class GeneModelsTableTests(unittest.TestCase):
         self.assertEqual(_genomic_span([(4, 300), (1, 3)], "+", 300), (4, 303))
         self.assertEqual(_genomic_span([(1, 300)], "-", 300), (1, 300))
 
+    def test_model_overlapping_only_paired_models_is_not_no_overlap(self):
+        # Every extra B model lies inside an A model whose exact B counterpart is already paired; "free" overlaps nothing.
+        gene, table = self.compare(
+            [CIRCULAR, self.cds("p", 31, 90), self.cds("m", 121, 180, "-"), self.cds("ori", 292, 315)],
+            [CIRCULAR, self.cds("P", 31, 90), self.cds("M", 121, 180, "-"), self.cds("ORI", 292, 315),
+             self.cds("p_in", 61, 90), self.cds("p_frame", 41, 61), self.cds("m_in", 121, 150, "-"),
+             self.cds("ori_in", 298, 309), self.cds("free", 211, 240), self.cds("other_strand", 211, 240, "-")],
+        )
+        rows = {row["id"]: (row["outcome"], row["partner_ids"], row["partner_relationships"]) for row in table}
+        self.assertEqual(rows["P"], ("unchanged", "p", "exact"))
+        self.assertEqual(rows["p_in"], ("overlaps_paired", "p", "start_shift"))
+        self.assertEqual(rows["p_frame"], ("overlaps_paired", "p", "frame_disagreement"))
+        self.assertEqual(rows["m_in"], ("overlaps_paired", "m", "start_shift"))
+        self.assertEqual(rows["ori_in"], ("overlaps_paired", "ori", "overlap"))
+        self.assertEqual(rows["free"], ("no_overlap", "", ""))
+        self.assertEqual(rows["other_strand"], ("no_overlap", "", ""))
+        counts = gene["model_outcomes"]["counts"]["B"]
+        self.assertEqual((counts["overlaps_paired"], counts["no_overlap"]), (4, 2))
+        self.assertEqual(gene["model_outcomes"]["profiles"]["B"]["no_overlap"]["models"], 2)
+        # The relationship status is unchanged: these models still have no accepted, candidate or ambiguous counterpart.
+        self.assertEqual(gene["unmatched_cds_counts"], {"A": 0, "B": 6})
+        saved = {row["id_b"]: row for row in gene["relationships"] if row["status"] == "unmatched"}
+        self.assertEqual((saved["p_in"]["overlaps_paired_ids"], saved["p_in"]["overlaps_paired_relationships"]), ("p", "start_shift"))
+        self.assertIsNone(saved["free"]["overlaps_paired_ids"])
+
+    def test_all_overlapped_paired_models_are_listed_for_either_source(self):
+        _, table = self.compare(
+            [self.cds("a2", 61, 90), self.cds("a1", 31, 60), self.cds("across", 46, 75)],
+            [self.cds("b1", 31, 60), self.cds("b2", 61, 90)],
+        )
+        across = next(row for row in table if row["id"] == "across")
+        self.assertEqual((across["outcome"], across["partner_ids"], across["partner_relationships"], across["protein_consequence"]),
+                         ("overlaps_paired", "b1;b2", "overlap;overlap", ""))
+
     def test_empty_annotations_write_only_the_header(self):
         _, table = self.compare([], [])
         self.assertEqual(table, [])

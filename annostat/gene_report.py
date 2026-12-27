@@ -205,7 +205,8 @@ _FATE_SHORT = {
     "unchanged": "Unchanged", "start_changed": "Start changed", "stop_changed": "Stop changed",
     "duplicate_structure": "Identical, not unique", "boundary_alternative": "Boundary alt., not unique",
     "internal_change": "Internal structure", "partial_overlap": "Partial overlap",
-    "frame_disagreement": "Frame disagreement", "no_overlap": "No overlap",
+    "frame_disagreement": "Frame disagreement", "overlaps_paired": "Overlaps paired model",
+    "no_overlap": "No overlap",
 }
 
 
@@ -386,7 +387,8 @@ def render_gene_report(summary: dict) -> str:
         ("boundary_alternative", "A start or stop alternative exists but is not unique."),
         ("internal_change", "Same start and stop as an overlapping model, different internal segments (e.g. intron positions)."),
         ("partial_overlap", "Frame-compatible overlap with different ends and/or segments."),
-        ("frame_disagreement", "Overlap only in a different reading frame."),
+        ("frame_disagreement", "Overlaps an unpaired model of the other annotation in a different reading frame."),
+        ("overlaps_paired", "Overlaps the other annotation on the same strand, but only models already paired one-to-one with another model."),
         ("no_overlap", "No CDS on the same strand overlaps in the other annotation."),
     ))
     protein_definitions = "".join(f"<dt>{CONSEQUENCE_LABELS[key]}</dt><dd>{text}</dd>" for key, text in (

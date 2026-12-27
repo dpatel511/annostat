@@ -141,7 +141,7 @@ several rows.
 **Design.**
 - New `tables/gene_models.tsv` with one row per CDS model per source:
   - `source`, `id`, `seqid`, `strand`, `start`, `end`, `segments` (biological order);
-  - `outcome` (the 9 labels), the partner ID(s) of the row that defined the outcome,
+  - `outcome` (the 10 labels), the partner ID(s) of the row that defined the outcome,
     and `relationship`;
   - `protein_consequence` (accepted pairs only), `protein_length_aa`, `product`,
     `gene` and `product_status`.

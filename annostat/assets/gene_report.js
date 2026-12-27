@@ -77,7 +77,7 @@
     const changedConsequences = ['terminal_only', 'initiator_recoding', 'translation_difference'];
     // Mirrors gene_comparison.row_outcome: the structural outcome a relationship row describes.
     const rowOutcome = row => row.status === 'matched' ? {exact: 'unchanged', start_shift: 'start_changed', stop_shift: 'stop_changed'}[row.relationship]
-        : row.status === 'unmatched' ? 'no_overlap' : row.relationship === 'exact' ? 'duplicate_structure'
+        : row.status === 'unmatched' ? row.overlaps_paired_ids === null ? 'no_overlap' : 'overlaps_paired' : row.relationship === 'exact' ? 'duplicate_structure'
         : ['start_shift', 'stop_shift'].includes(row.relationship) ? 'boundary_alternative'
         : row.relationship === 'frame_disagreement' ? 'frame_disagreement'
         : row.start_delta_bp === 0 && row.stop_delta_bp === 0 ? 'internal_change' : 'partial_overlap';
@@ -275,6 +275,7 @@
         const length = side => row[`id_${side}`] === null ? 'no counterpart' : `${shown(row[`protein_length_${side}`])} aa`;
         const lengths = `Predicted protein lengths: A ${length('a')}; B ${length('b')}. `;
         detail.append(el('p', lengths + row.consequence_note, 'gene-interpretation'));
+        if (row.overlaps_paired_ids !== null) detail.append(el('p', `Overlaps only models of the other annotation that are already paired with another model: ${row.overlaps_paired_ids}.`));
         if (row.start_codon_a && row.start_codon_a === row.start_codon_b &&
             row.first_codon_positions_a !== row.first_codon_positions_b) {
             detail.append(el('p', `Both models begin with ${row.start_codon_a}, but at different genomic positions. These are separate codon occurrences. ` + (row.status === 'matched' ? 'Compare the aligned residues at shared genomic codons, not the two first-codon labels.' : 'Equal first-codon strings do not establish CDS correspondence; no protein alignment is assigned to this link.'), 'gene-interpretation'));

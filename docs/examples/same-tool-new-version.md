@@ -92,7 +92,7 @@ its Bakta 1.12.2 outputs (all hashes in
 `examples/annotation-audit-2026-11-manifest.json`), give for the five Bakta 1.1
 benchmark genomes in the public audit:
 
-| Assembly | CDS 1.1 / 1.12.2 | Accepted pairs | No overlapping call 1.1 / 1.12.2 | Different text | Case only | Case, spaces or punctuation only | Other wording |
+| Assembly | CDS 1.1 / 1.12.2 | Accepted pairs | Unpaired models 1.1 / 1.12.2 | Different text | Case only | Case, spaces or punctuation only | Other wording |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | GCF_000009045.1 *B. subtilis* | 4,225 / 4,224 | 4,224 | 1 / 0 | 1,040 | 205 | 230 | 810 |
 | GCF_000829055.1 *L. casei* | 2,893 / 2,893 | 2,893 | 0 / 0 | 1,795 | 191 | 209 | 1,586 |
@@ -101,7 +101,9 @@ benchmark genomes in the public audit:
 | GCF_000067165.1 *S. cellulosum* | 9,654 / 9,650 | 9,650 | 4 / 0 | 5,798 | 351 | 395 | 5,403 |
 
 In all five, every accepted pair has unchanged structure and an identical
-protein, and every unpaired model has no overlapping call.
+protein. Every unpaired model has no overlapping call (`no_overlap`), except two
+*S. aureus* Bakta 1.1 models that overlap only already paired Bakta 1.12.2 models
+(`overlaps_paired`).
 
 ## What this does not establish
 

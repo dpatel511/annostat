@@ -55,6 +55,19 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   assembly (partial CDSs at contig edges and NCBI's translated incomplete final
   codon).
 
+### Fixed
+
+- The per-model outcome `no_overlap` ("No overlapping call") also counted models that
+  overlap a same-strand model of the other annotation when that model was already in
+  an accepted pair (1.3.0 and 1.4.0; 23% of these models in the public audits). They
+  now have their own outcome `overlaps_paired`, with the overlapped models as
+  partners in `tables/gene_models.tsv` and in the new trailing columns
+  `overlaps_paired_ids` and `overlaps_paired_relationships` of
+  `tables/gene_comparisons.tsv` and the JSON relationships. `no_overlap` counts and
+  its protein-length profile change; pairs, consequences, relationship statuses and
+  `unmatched_cds_counts` do not. Part of gene schema 1.8. The panel oracle now
+  derives both outcomes from genomic positions (#67).
+
 ## [1.4.0] - 2026-12-03
 
 ### Added
