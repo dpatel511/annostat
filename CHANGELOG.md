@@ -54,6 +54,8 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Bakta output with and without table 4 and from GenBank, and a 135-contig draft
   assembly (partial CDSs at contig edges and NCBI's translated incomplete final
   codon).
+- A measured comparison with gffcompare 0.12.10 and AGAT 1.7.0 on the 45 public audit
+  pairs, `docs/tool-comparison.md`, with a README summary (#59).
 
 ### Fixed
 
