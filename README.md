@@ -129,6 +129,21 @@ hashes, exact commands and expected output ([overview](https://github.com/dpatel
 - [Draft assembly](https://github.com/dpatel511/annostat/blob/main/docs/examples/draft-assembly.md):
   partial CDSs at contig edges and NCBI's translated incomplete final codon.
 
+## Annostat and other tools
+
+Measured on 45 pairs of public bacterial annotations; versions, commands and full tables
+are in the [tool comparison](https://github.com/dpatel511/annostat/blob/main/docs/tool-comparison.md).
+
+- **gffcompare** with `--strict-match -e 0` finds the same identical CDS models as
+  Annostat in all 45 pairs. It is much faster and reports sensitivity and precision; use
+  it when only coordinates matter. With default settings, its `=` also covers models
+  whose start or stop differs.
+- **AGAT** groups genes that overlap. About a quarter of the identical CDS models are
+  reported in a group with neighbouring genes, and its 1:1 case includes changed starts
+  and stops.
+- **Annostat** gives every CDS model one outcome and reports how the predicted protein
+  changed. It needs identical DNA in both inputs.
+
 ## Other workflows
 
 Filters create additional exports and do not change the full analysis. All enabled

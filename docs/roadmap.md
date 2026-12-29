@@ -57,8 +57,8 @@ unreadable.
 - **AGAT** `agat_sp_compare_two_annotations.pl` (v1.7.0): gene overlap, with named
   1:1, 1:n, n:1 and n:m case files.
 - **Mikado compare:** transcript precision, recall and F1.
-- **ORFcompare** (ORFanage 1.2.0): in-frame and out-of-frame CDS bases per transcript
-  pair.
+- **ORFcompare** (ORFanage `main` branch; not in release 1.2.0 or its Bioconda package,
+  checked 2026-12-27): in-frame and out-of-frame CDS bases per transcript pair.
 - **LiftoffTools:** variant effects across two assemblies.
 
 None of these documents protein consequences together with per-CDS NCBI tables and
@@ -170,8 +170,9 @@ based on documentation, not measurement.
 - **Tools** (Bioconda availability and exact options checked at run time;
   environment size disclosed before installing):
   - gffcompare 0.12.10;
-  - AGAT 1.7.0 `agat_sp_compare_two_annotations.pl`;
-  - ORFanage 1.2.0 `orfcompare`.
+  - AGAT 1.7.0 `agat_sp_compare_two_annotations.pl`.
+
+  ORFcompare is left out because no release contains it.
 - **Conversion.** Prokaryotic GFF3 has gene→CDS without transcripts, so each CDS model
   becomes one transcript whose exons are its CDS segments, plus CDS lines, written in
   GTF.
@@ -182,8 +183,6 @@ based on documentation, not measurement.
 - **Measurements.**
   - A contingency table of Annostat per-model outcome against gffcompare class code
     (`.tmap`), and against AGAT case category (1⇒1, 1⇒0, 0⇒1, 1⇒n, n⇒1, n⇒m).
-  - The ORFcompare in-frame/out-of-frame base fractions for Annostat
-    `frame_disagreement` and start/stop-changed pairs.
   - Concrete loci where the tools differ, with genomic coordinates and proteins.
   - Runtime and peak memory (median of 3, same machine).
 - **Output.** `docs/tool-comparison.md` with versions, commands, hashes and counts, plus
@@ -193,7 +192,7 @@ based on documentation, not measurement.
 recorded, not committed unless the maintainer asks. Any Annostat discrepancy found is filed as a
 `bug`, one issue at a time.
 
-**Done when** the document covers all three tools on all 45 pairs and each README
+**Done when** the document covers both tools on all 45 pairs and each README
 statement points to a measured table.
 
 **Risks.**
