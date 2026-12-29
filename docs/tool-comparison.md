@@ -30,7 +30,9 @@ where they answer different questions. Coordinates are 1-based inclusive.
   Bakta 1.1, Prokka 1.14.6, Pyrodigal 3.7.1). The manifests give accessions, sources and
   SHA-256 hashes. The two sets share five comparisons, so their totals must not be added.
 - **Tools:** gffcompare 0.12.10, gffread 0.12.9 and AGAT 1.7.0 from Bioconda; Annostat's
-  development version for 1.5.0 (gene schema 1.8).
+  development version for 1.5.0 (gene schema 1.8). The Conda environment with gffcompare
+  and gffread was a 45 MB download (182 MB installed); the one with AGAT was 350 MB
+  (1.7 GB installed).
 - **Direction:** annotation A is the reference (`-r`, `--gff1`) and B the query. Tables
   count B models unless stated otherwise.
 
@@ -252,6 +254,9 @@ Expected output of the last three commands:
   annotation tools share gene-finding ancestry. The pairs are not independent samples.
 - Agreement between tools is not evidence that a gene model is correct.
 - AGAT was measured on the converted files only.
+- The conversion and tabulation scripts are not in this repository. The commands above
+  reproduce the gffcompare counts for one pair; the outcome and AGAT tables cannot be
+  regenerated from this page alone.
 - Results apply to the versions and settings listed above.
 - ORFcompare was not included. The program is only on ORFanage's `main` branch, not in
   release 1.2.0 or its Bioconda package (checked 2026-12-27).
