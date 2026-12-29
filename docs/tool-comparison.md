@@ -52,7 +52,8 @@ whose exons are the CDS segments, with matching CDS lines and phases (GTF for gf
 GFF3 for AGAT). Strands and coordinates were not changed; special characters in IDs were
 percent-encoded. Pseudogenes that have a CDS were kept;
 non-coding genes and pseudogenes without a CDS were left out. No CDS model in these pairs
-crosses the origin of a circular sequence, so that case was not tested.
+crosses the origin of a circular sequence; the [script](#reproduce-the-tables) stops at
+such models.
 
 As a check on this choice, gffread wrote GTF directly from the original files
 (`gffread -C -T`). The number of strict `=` calls was the same in all 45 pairs. The
@@ -245,6 +246,25 @@ Expected output of the last three commands:
            Novel exons:      65/4224	(  1.5%)
 ```
 
+## Reproduce the tables
+
+[`examples/compare_other_tools.py`](../examples/compare_other_tools.py) converts the
+annotations, runs gffcompare and AGAT, and prints the outcome tables on this page. It reads
+the output folder of `examples/check_annotation_panel.py` for one panel; see
+[panel testing](annotation-panel-testing.md) for the inputs. gffcompare and
+`agat_sp_compare_two_annotations.pl` must be on `PATH`; they can come from separate Conda
+environments.
+
+```bash
+python examples/compare_other_tools.py \
+  --audit tmp/annotation-panel/results --output tmp/tool-comparison-frozen
+python examples/compare_other_tools.py \
+  --audit tmp/current-audit/results --output tmp/tool-comparison-current
+```
+
+It stops if a model is missing from, or repeated in, the output of either tool. Counts for
+each pair are written to `counts.json`.
+
 ## Limits
 
 - Only bacterial annotations were compared, and nearly all models have one segment.
@@ -254,9 +274,11 @@ Expected output of the last three commands:
   annotation tools share gene-finding ancestry. The pairs are not independent samples.
 - Agreement between tools is not evidence that a gene model is correct.
 - AGAT was measured on the converted files only.
-- The conversion and tabulation scripts are not in this repository. The commands above
-  reproduce the gffcompare counts for one pair; the outcome and AGAT tables cannot be
-  regenerated from this page alone.
+- The script covers the outcome tables, the default `=` table, the `--cds-match` result and
+  the missed and novel exon counts. The example loci, the gffread check, the runs on
+  unconverted files and the run times were measured separately.
+- The Bakta 1.12.2 outputs are not publicly deposited, so others cannot reproduce the exact
+  counts of the pairs that use them. The frozen panel uses public sources only.
 - Results apply to the versions and settings listed above.
 - ORFcompare was not included. The program is only on ORFanage's `main` branch, not in
   release 1.2.0 or its Bioconda package (checked 2026-12-27).

@@ -176,7 +176,7 @@ based on documentation, not measurement.
 - **Conversion.** Prokaryotic GFF3 has gene→CDS without transcripts, so each CDS model
   becomes one transcript whose exons are its CDS segments, plus CDS lines, written in
   GTF.
-  - The conversion script is part of the record, and its choices are documented
+  - The conversion is part of `examples/compare_other_tools.py`, and its choices are documented
     (origin-spanning CDSs, multipart CDSs, pseudogenes).
   - Run gffcompare with and without `--cds-match`, and with `--strict-match -e 0`
     (gffcompare #92 asks exactly this).
@@ -188,9 +188,9 @@ based on documentation, not measurement.
 - **Output.** `docs/tool-comparison.md` with versions, commands, hashes and counts, plus
   a README section "Annostat and other tools" stating only measured differences.
 
-**Validation.** Counts are recomputed from raw tool outputs by a script that is
-recorded, not committed unless the maintainer asks. Any Annostat discrepancy found is filed as a
-`bug`, one issue at a time.
+**Validation.** `examples/compare_other_tools.py` runs both tools and recomputes the
+outcome tables from their raw outputs. Any Annostat discrepancy found is filed as a `bug`,
+one issue at a time.
 
 **Done when** the document covers both tools on all 45 pairs and each README
 statement points to a measured table.

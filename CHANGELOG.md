@@ -56,6 +56,7 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   codon).
 - A measured comparison with gffcompare 0.12.10 and AGAT 1.7.0 on the 45 public audit
   pairs, `docs/tool-comparison.md`, with a README summary (#59).
+  `examples/compare_other_tools.py` runs both tools and rebuilds the outcome tables.
 
 ### Fixed
 
